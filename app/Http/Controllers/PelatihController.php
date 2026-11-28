@@ -303,9 +303,10 @@ class PelatihController extends Controller
         $totalSiswa = DB::table('siswa')->where('id_cabang', $idCabang)->count();
         $totalSiswaAktif = $totalSiswa;
 
-        // Metric 2: Total Kehadiran Pelatih (Saya)
+        // Metric 2: Total Kehadiran Pelatih (Saya) pada cabang aktif
         $absensiQuery = DB::table('absensi_pelatih')
-            ->where('id_pelatih', $pelatihId);
+            ->where('id_pelatih', $pelatihId)
+            ->where('id_cabang', $idCabang);
 
         $totalHadir  = (clone $absensiQuery)->where('status_kehadiran', 'hadir')->count();
         $totalRecord = (clone $absensiQuery)->count();
@@ -465,6 +466,7 @@ class PelatihController extends Controller
 
         $latestDate = DB::table('absensi_pelatih')
             ->where('id_pelatih', $pelatihId)
+            ->where('id_cabang', $idCabang)
             ->orderBy('tanggal_kehadiran', 'desc')
             ->value('tanggal_kehadiran');
 
@@ -482,6 +484,7 @@ class PelatihController extends Controller
 
         $absensiQuery = DB::table('absensi_pelatih')
             ->where('id_pelatih', $pelatihId)
+            ->where('id_cabang', $idCabang)
             ->whereYear('tanggal_kehadiran', $tahun)
             ->whereMonth('tanggal_kehadiran', $bulan);
 
@@ -517,6 +520,7 @@ class PelatihController extends Controller
 
         $allAttendanceRecords = DB::table('absensi_pelatih')
             ->where('id_pelatih', $pelatihId)
+            ->where('id_cabang', $idCabang)
             ->orderBy('tanggal_kehadiran', 'asc')
             ->get(['tanggal_kehadiran', 'status_kehadiran']);
 
@@ -526,6 +530,7 @@ class PelatihController extends Controller
 
         $dbYearsPelatih = DB::table('absensi_pelatih')
             ->where('id_pelatih', $pelatihId)
+            ->where('id_cabang', $idCabang)
             ->whereNotNull('tanggal_kehadiran')
             ->selectRaw('DISTINCT YEAR(tanggal_kehadiran) as yr')
             ->pluck('yr')->map(fn($y) => (string)$y)->toArray();

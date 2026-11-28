@@ -155,7 +155,7 @@
         <!-- Header Page -->
         <div class="mb-8">
             <h1 class="text-3xl font-extrabold text-[#008cc9] tracking-tight">Absensi</h1>
-            <p class="text-slate-500 text-sm mt-1">Riwayat kehadiran yang dicatat oleh admin</p>
+            <p class="text-slate-500 text-sm mt-1">Riwayat kehadiran cabang <span class="font-semibold text-slate-700">{{ $namaCabang }}</span> yang dicatat oleh admin</p>
         </div>
 
         <!-- 3 KPI Stat Cards -->
