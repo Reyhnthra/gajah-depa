@@ -492,7 +492,7 @@
                     @foreach(($data_pelatih ?? []) as $pelatih)
                         @php
                             $fotoPelatihUrl = (!empty($pelatih->foto) && file_exists(public_path($pelatih->foto)))
-                                ? asset($pelatih->foto)
+                                ? asset($pelatih->foto) . '?v=' . filemtime(public_path($pelatih->foto))
                                 : null;
                             $inisialPelatih = strtoupper(collect(explode(' ', $pelatih->nama))->map(fn($w) => substr($w, 0, 1))->implode(''));
                             $inisialPelatih = substr($inisialPelatih, 0, 2) ?: 'PL';
