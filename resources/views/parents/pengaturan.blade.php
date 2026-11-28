@@ -222,6 +222,7 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-2">Nama Lengkap</label>
                         <input type="text" name="nama" value="{{ old('nama', $user->nama ?? 'Hendra Rizki') }}" required
+                                onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                 class="w-full bg-slate-100/80 border border-slate-200 text-slate-800 text-xs rounded-xl p-3.5 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                     </div>
 
@@ -230,6 +231,7 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-2">Email</label>
                             <input type="email" name="email" value="{{ old('email', $user->email ?? 'orangtua@gajahdepa.com') }}" required
+                                    oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                                     class="w-full bg-slate-100/80 border border-slate-200 text-slate-800 text-xs rounded-xl p-3.5 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                         </div>
                         <div>

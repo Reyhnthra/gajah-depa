@@ -36,7 +36,7 @@
     </style>
 </head>
 
-<body class="bg-gray-50 text-gray-800 antialiased">
+<body class="bg-gray-50 text-gray-800 antialiased overflow-x-hidden">
 
     <header id="mainHeader"
         style="position: fixed !important; top: 0px !important; left: 0px !important; right: 0px !important; width: 100% !important; z-index: 99999 !important; background-color: rgba(255, 255, 255, 0.98) !important; backdrop-filter: blur(10px) !important; -webkit-backdrop-filter: blur(10px) !important; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.08) !important; border-bottom: 1px solid #f1f5f9 !important; margin: 0 !important; transform: none !important;"
@@ -480,9 +480,9 @@
             <div class="relative group/slider">
                 <!-- Tombol Slide Kiri -->
                 <button type="button"
-                    onclick="document.getElementById('pelatihSlider').scrollBy({ left: -280, behavior: 'smooth' })"
+                    onclick="document.getElementById('pelatihSlider').scrollBy({ left: window.innerWidth < 640 ? -212 : -280, behavior: 'smooth' })"
                     aria-label="Geser Kiri"
-                    class="hidden sm:flex absolute -left-3 lg:-left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white border border-cyan-200 text-[#008cc9] hover:bg-[#008cc9] hover:text-white shadow-md items-center justify-center transition cursor-pointer">
+                    class="flex absolute -left-2 sm:-left-3 lg:-left-5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-cyan-200 text-[#008cc9] hover:bg-[#008cc9] hover:text-white shadow-md items-center justify-center transition cursor-pointer active:scale-95">
                     <i class="fa-solid fa-chevron-left text-sm"></i>
                 </button>
 
@@ -518,9 +518,9 @@
 
                 <!-- Tombol Slide Kanan -->
                 <button type="button"
-                    onclick="document.getElementById('pelatihSlider').scrollBy({ left: 280, behavior: 'smooth' })"
+                    onclick="document.getElementById('pelatihSlider').scrollBy({ left: window.innerWidth < 640 ? 212 : 280, behavior: 'smooth' })"
                     aria-label="Geser Kanan"
-                    class="hidden sm:flex absolute -right-3 lg:-right-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white border border-cyan-200 text-[#008cc9] hover:bg-[#008cc9] hover:text-white shadow-md items-center justify-center transition cursor-pointer">
+                    class="flex absolute -right-2 sm:-right-3 lg:-right-5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-cyan-200 text-[#008cc9] hover:bg-[#008cc9] hover:text-white shadow-md items-center justify-center transition cursor-pointer active:scale-95">
                     <i class="fa-solid fa-chevron-right text-sm"></i>
                 </button>
             </div>
@@ -1359,6 +1359,7 @@
                                 <label class="text-sm font-bold text-slate-800">Nama Lengkap Siswa <span
                                         class="text-red-500">*</span></label>
                                 <input type="text" name="nama_siswa" required value="{{ old('nama_siswa') }}"
+                                    onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                     placeholder="Sesuai akta kelahiran"
                                     class="mt-2 w-full rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 text-sm font-medium text-slate-700 placeholder-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
                             </div>
@@ -1366,6 +1367,7 @@
                                 <label class="text-sm font-bold text-slate-800">Tempat Lahir <span
                                         class="text-red-500">*</span></label>
                                 <input type="text" name="tempat_lahir" required value="{{ old('tempat_lahir') }}"
+                                    onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                     placeholder="Kota tempat lahir"
                                     class="mt-2 w-full rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 text-sm font-medium text-slate-700 placeholder-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
                             </div>
@@ -1426,6 +1428,7 @@
                             <label class="text-sm font-bold text-slate-800">Nama Orang Tua / Wali <span
                                     class="text-red-500">*</span></label>
                             <input type="text" name="nama_orang_tua" required value="{{ old('nama_orang_tua') }}"
+                                onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                 placeholder="Nama lengkap ayah / ibu / wali"
                                 class="mt-2 w-full rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 text-sm font-medium text-slate-700 placeholder-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
                         </div>
@@ -1435,6 +1438,7 @@
                                 <label class="text-sm font-bold text-slate-800">Email <span
                                         class="text-red-500">*</span></label>
                                 <input type="email" name="email" required value="{{ old('email') }}"
+                                    oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                                     placeholder="alamat-email@gmail.com"
                                     class="mt-2 w-full rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 text-sm font-medium text-slate-700 placeholder-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
                             </div>

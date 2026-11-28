@@ -10,12 +10,18 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use App\Models\User;
 use App\Mail\PendaftaranDisetujuiOrtuMail;
+use App\Services\AbsensiSyncService;
+use App\Support\TextFormat;
+use App\Support\XlsxExporter;
 
 class AdminSiswaController extends Controller
 {
     // Menampilkan halaman Manajemen Siswa & Pendaftar Baru
     public function index(Request $request)
     {
+        $adminCabang = Auth::user()->id_cabang ?? null;
+        AbsensiSyncService::syncExpiredSessions($adminCabang ? (int) $adminCabang : null);
+
         // 1. Data Siswa Aktif
         $query_siswa = DB::table('siswa')
             ->leftJoin('parents', 'siswa.id_parents', '=', 'parents.id')
@@ -279,93 +285,81 @@ class AdminSiswaController extends Controller
             ->get()
             ->groupBy('id_siswa');
 
-        $filename = 'data_siswa_gajah_depa_' . date('Ymd_His') . '.csv';
+        $filename = 'data_siswa_gajah_depa_' . date('Ymd_His') . '.xlsx';
 
         $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Pragma'              => 'no-cache',
-            'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires'             => '0',
+            'No',
+            'ID Siswa',
+            'Nama Lengkap Siswa',
+            'Tempat Lahir',
+            'Tanggal Lahir',
+            'Jenis Kelamin',
+            'Tingkat / Level Kelas',
+            'Cabang Latihan',
+            'Tanggal Masuk',
+            'Asal Sekolah',
+            'Nama Orang Tua / Wali',
+            'No. HP / WA Orang Tua',
+            'Email Orang Tua',
+            'Alamat Orang Tua',
+            'Riwayat Penyakit',
+            'Catatan Khusus',
+            'Total Hadir',
+            'Total Izin',
+            'Total Sakit',
+            'Total Alfa',
         ];
 
-        $callback = function () use ($data_siswa, $absensi) {
-            $handle = fopen('php://output', 'w');
-            // Menulis UTF-8 BOM agar Microsoft Excel membaca karakter dengan benar
-            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        $rows = [];
+        $no = 1;
+        foreach ($data_siswa as $item) {
+            $riwayat = $absensi->get($item->id_siswa, collect([]));
+            $hadir   = (int) $riwayat->where('status_kehadiran', 'hadir')->count();
+            $izin    = (int) $riwayat->where('status_kehadiran', 'izin')->count();
+            $sakit   = (int) $riwayat->where('status_kehadiran', 'sakit')->count();
+            $alfa    = (int) $riwayat->whereIn('status_kehadiran', ['tidak_hadir', 'alfa'])->count();
 
-            fputcsv($handle, [
-                'No',
-                'ID Siswa',
-                'Nama Lengkap Siswa',
-                'Tempat Lahir',
-                'Tanggal Lahir',
-                'Jenis Kelamin',
-                'Tingkat / Level Kelas',
-                'Cabang Latihan',
-                'Tanggal Masuk',
-                'Asal Sekolah',
-                'Nama Orang Tua / Wali',
-                'No. HP / WA Orang Tua',
-                'Email Orang Tua',
-                'Alamat Orang Tua',
-                'Riwayat Penyakit',
-                'Catatan Khusus',
-                'Total Hadir',
-                'Total Izin',
-                'Total Sakit',
-                'Total Alfa',
-            ]);
+            $formattedId = 'GD' . str_pad($item->id_siswa, 3, '0', STR_PAD_LEFT);
+            $tglLahir    = $item->tanggal_lahir ? date('d/m/Y', strtotime($item->tanggal_lahir)) : '-';
+            $tglMasuk    = $item->tanggal_masuk ? date('d/m/Y', strtotime($item->tanggal_masuk)) : '-';
+            $jk          = $item->jenis_kelamin ? ($item->jenis_kelamin == 'laki-laki' ? 'Laki-laki' : 'Perempuan') : '-';
+            $levelKelas  = $item->tingkat_kelas ?: ($item->nama_kelas ?: '-');
+            $cabang      = $item->nama_cabang ?: '-';
+            $noHp        = $item->no_hp_orang_tua ? (string) $item->no_hp_orang_tua : '-';
 
-            $no = 1;
-            foreach ($data_siswa as $item) {
-                $riwayat = $absensi->get($item->id_siswa, collect([]));
-                $hadir   = $riwayat->where('status_kehadiran', 'hadir')->count();
-                $izin    = $riwayat->where('status_kehadiran', 'izin')->count();
-                $sakit   = $riwayat->where('status_kehadiran', 'sakit')->count();
-                $alfa    = $riwayat->whereIn('status_kehadiran', ['tidak_hadir', 'alfa'])->count();
+            $rows[] = [
+                $no++,
+                $formattedId,
+                $item->nama_siswa,
+                $item->tempat_lahir ?? '-',
+                $tglLahir,
+                $jk,
+                $levelKelas,
+                $cabang,
+                $tglMasuk,
+                $item->sekolah ?? '-',
+                $item->nama_orang_tua ?? '-',
+                $noHp,
+                $item->email_orang_tua ?? '-',
+                $item->alamat_orang_tua ?? '-',
+                $item->riwayat_penyakit ?? '-',
+                $item->catatan_khusus ?? '-',
+                $hadir,
+                $izin,
+                $sakit,
+                $alfa,
+            ];
+        }
 
-                $formattedId = 'GD' . str_pad($item->id_siswa, 3, '0', STR_PAD_LEFT);
-                $tglLahir    = $item->tanggal_lahir ? date('d/m/Y', strtotime($item->tanggal_lahir)) : '-';
-                $tglMasuk    = $item->tanggal_masuk ? date('d/m/Y', strtotime($item->tanggal_masuk)) : '-';
-                $jk          = $item->jenis_kelamin ? ($item->jenis_kelamin == 'laki-laki' ? 'Laki-laki' : 'Perempuan') : '-';
-                $levelKelas  = $item->tingkat_kelas ?: ($item->nama_kelas ?: '-');
-                $cabang      = $item->nama_cabang ?: '-';
-                $noHp        = $item->no_hp_orang_tua ? "'" . $item->no_hp_orang_tua : '-';
-
-                fputcsv($handle, [
-                    $no++,
-                    $formattedId,
-                    $item->nama_siswa,
-                    $item->tempat_lahir ?? '-',
-                    $tglLahir,
-                    $jk,
-                    $levelKelas,
-                    $cabang,
-                    $tglMasuk,
-                    $item->sekolah ?? '-',
-                    $item->nama_orang_tua ?? '-',
-                    $noHp,
-                    $item->email_orang_tua ?? '-',
-                    $item->alamat_orang_tua ?? '-',
-                    $item->riwayat_penyakit ?? '-',
-                    $item->catatan_khusus ?? '-',
-                    $hadir,
-                    $izin,
-                    $sakit,
-                    $alfa,
-                ]);
-            }
-
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return XlsxExporter::download($filename, $headers, $rows, 'Data Siswa');
     }
 
     // Export 2: Absensi Siswa ke file CSV (Mendukung format 'rekap' per siswa atau 'sesi' log per sesi latihan)
     public function exportAbsensi(Request $request)
     {
+        $adminCabangSync = Auth::user()->id_cabang ?? null;
+        AbsensiSyncService::syncExpiredSessions($adminCabangSync ? (int) $adminCabangSync : null);
+
         $format    = $request->input('format') ?: $request->input('export_format_choice', 'rekap');
         $startDate = $request->input('start_date');
         $endDate   = $request->input('end_date');
@@ -410,61 +404,47 @@ class AdminSiswaController extends Controller
 
             $data_absensi = $query->get();
 
-            $filename = 'log_absensi_siswa_per_sesi_' . $labelRentang . '_' . date('His') . '.csv';
+            $filename = 'log_absensi_siswa_per_sesi_' . $labelRentang . '_' . date('His') . '.xlsx';
 
             $headers = [
-                'Content-Type'        => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-                'Pragma'              => 'no-cache',
-                'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-                'Expires'             => '0',
+                'No',
+                'Tanggal Kehadiran',
+                'ID Siswa',
+                'Nama Siswa',
+                'Kelas',
+                'Cabang',
+                'Status Kehadiran',
+                'Keterangan',
             ];
 
-            $callback = function () use ($data_absensi) {
-                $handle = fopen('php://output', 'w');
-                fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            $rows = [];
+            $no = 1;
+            foreach ($data_absensi as $row) {
+                $status = match($row->status_kehadiran) {
+                    'hadir'                 => 'Hadir',
+                    'izin'                  => 'Izin',
+                    'sakit'                 => 'Sakit',
+                    'tidak_hadir', 'alfa'   => 'Alpha',
+                    default                 => ucfirst($row->status_kehadiran),
+                };
 
-                fputcsv($handle, [
-                    'No',
-                    'Tanggal Kehadiran',
-                    'ID Siswa',
-                    'Nama Siswa',
-                    'Kelas',
-                    'Cabang',
-                    'Status Kehadiran',
-                    'Keterangan',
-                ]);
+                $formattedId = 'GD' . str_pad($row->id_siswa, 3, '0', STR_PAD_LEFT);
+                $tgl         = date('d/m/Y', strtotime($row->tanggal_kehadiran));
+                $namaKelas   = $row->tingkat_kelas ?: ($row->nama_kelas ?: '-');
 
-                $no = 1;
-                foreach ($data_absensi as $row) {
-                    $status = match($row->status_kehadiran) {
-                        'hadir'                 => 'Hadir',
-                        'izin'                  => 'Izin',
-                        'sakit'                 => 'Sakit',
-                        'tidak_hadir', 'alfa'   => 'Alpha',
-                        default                 => ucfirst($row->status_kehadiran),
-                    };
+                $rows[] = [
+                    $no++,
+                    $tgl,
+                    $formattedId,
+                    $row->nama_siswa,
+                    $namaKelas,
+                    $row->nama_cabang ?? '-',
+                    $status,
+                    $row->keterangan ?? '-',
+                ];
+            }
 
-                    $formattedId = 'GD' . str_pad($row->id_siswa, 3, '0', STR_PAD_LEFT);
-                    $tgl         = date('d/m/Y', strtotime($row->tanggal_kehadiran));
-                    $namaKelas   = $row->tingkat_kelas ?: ($row->nama_kelas ?: '-');
-
-                    fputcsv($handle, [
-                        $no++,
-                        $tgl,
-                        $formattedId,
-                        $row->nama_siswa,
-                        $namaKelas,
-                        $row->nama_cabang ?? '-',
-                        $status,
-                        $row->keterangan ?? '-',
-                    ]);
-                }
-
-                fclose($handle);
-            };
-
-            return response()->stream($callback, 200, $headers);
+            return XlsxExporter::download($filename, $headers, $rows, 'Log Absensi Siswa');
         }
 
         // Pilihan 2: Rekap Absensi Per Siswa (No, ID Siswa, Nama Siswa, Kelas, Cabang, Total Hadir, Total Izin, Total Sakit, Total Alfa)
@@ -498,60 +478,46 @@ class AdminSiswaController extends Controller
 
         $absensi = $queryAbsensi->get()->groupBy('id_siswa');
 
-        $filename = 'rekap_absensi_siswa_' . $labelRentang . '_' . date('His') . '.csv';
+        $filename = 'rekap_absensi_siswa_' . $labelRentang . '_' . date('His') . '.xlsx';
 
         $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Pragma'              => 'no-cache',
-            'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires'             => '0',
+            'No',
+            'ID Siswa',
+            'Nama Siswa',
+            'Kelas',
+            'Cabang',
+            'Total Hadir',
+            'Total Izin',
+            'Total Sakit',
+            'Total Alfa',
         ];
 
-        $callback = function () use ($data_siswa, $absensi) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        $rows = [];
+        $no = 1;
+        foreach ($data_siswa as $item) {
+            $riwayat = $absensi->get($item->id_siswa, collect([]));
+            $hadir   = (int) $riwayat->where('status_kehadiran', 'hadir')->count();
+            $izin    = (int) $riwayat->where('status_kehadiran', 'izin')->count();
+            $sakit   = (int) $riwayat->where('status_kehadiran', 'sakit')->count();
+            $alfa    = (int) $riwayat->whereIn('status_kehadiran', ['tidak_hadir', 'alfa'])->count();
 
-            fputcsv($handle, [
-                'No',
-                'ID Siswa',
-                'Nama Siswa',
-                'Kelas',
-                'Cabang',
-                'Total Hadir',
-                'Total Izin',
-                'Total Sakit',
-                'Total Alfa',
-            ]);
+            $formattedId = 'GD' . str_pad($item->id_siswa, 3, '0', STR_PAD_LEFT);
+            $namaKelas   = $item->tingkat_kelas ?: ($item->nama_kelas ?: '-');
 
-            $no = 1;
-            foreach ($data_siswa as $item) {
-                $riwayat = $absensi->get($item->id_siswa, collect([]));
-                $hadir   = $riwayat->where('status_kehadiran', 'hadir')->count();
-                $izin    = $riwayat->where('status_kehadiran', 'izin')->count();
-                $sakit   = $riwayat->where('status_kehadiran', 'sakit')->count();
-                $alfa    = $riwayat->whereIn('status_kehadiran', ['tidak_hadir', 'alfa'])->count();
+            $rows[] = [
+                $no++,
+                $formattedId,
+                $item->nama_siswa,
+                $namaKelas,
+                $item->nama_cabang ?? '-',
+                $hadir,
+                $izin,
+                $sakit,
+                $alfa,
+            ];
+        }
 
-                $formattedId = 'GD' . str_pad($item->id_siswa, 3, '0', STR_PAD_LEFT);
-                $namaKelas   = $item->tingkat_kelas ?: ($item->nama_kelas ?: '-');
-
-                fputcsv($handle, [
-                    $no++,
-                    $formattedId,
-                    $item->nama_siswa,
-                    $namaKelas,
-                    $item->nama_cabang ?? '-',
-                    $hadir,
-                    $izin,
-                    $sakit,
-                    $alfa,
-                ]);
-            }
-
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return XlsxExporter::download($filename, $headers, $rows, 'Rekap Absensi Siswa');
     }
 
     // ACC / Setujui Pendaftaran Baru (Pindah ke Siswa & User Parents)
@@ -582,13 +548,16 @@ class AdminSiswaController extends Controller
                 return;
             }
 
+            $emailParent = TextFormat::email($pendaftarLocked->email);
+            $namaOrtu    = TextFormat::nama($pendaftarLocked->nama_orang_tua);
+
             // 1. Cek atau buat akun User Parents (Data tersimpan, password menunggu dibuat oleh orang tua di halaman register)
-            $userParent = User::where('email', $pendaftarLocked->email)->first();
+            $userParent = User::where('email', $emailParent)->first();
             if (!$userParent) {
                 $userParent = User::create([
-                    'nama'          => $pendaftarLocked->nama_orang_tua,
+                    'nama'          => $namaOrtu,
                     'no_hp'         => $pendaftarLocked->no_hp,
-                    'email'         => $pendaftarLocked->email,
+                    'email'         => $emailParent,
                     'jenis_kelamin' => 'laki-laki',
                     'password'      => null,
                     'password_set'  => false,
@@ -723,6 +692,13 @@ class AdminSiswaController extends Controller
     // Tambah Siswa Baru Manual oleh Admin
     public function store(Request $request)
     {
+        $request->merge([
+            'nama_siswa'     => TextFormat::nama($request->nama_siswa),
+            'tempat_lahir'   => TextFormat::nama($request->tempat_lahir),
+            'nama_orang_tua' => TextFormat::nama($request->nama_orang_tua),
+            'email'          => TextFormat::email($request->email),
+        ]);
+
         $request->validate([
             'nama_siswa'     => 'required|string|max:255',
             'tempat_lahir'   => 'required|string|max:255',
@@ -848,6 +824,13 @@ class AdminSiswaController extends Controller
         if (!$siswa) {
             return redirect()->route('admin.siswa.index')->withErrors(['msg' => 'Data siswa tidak ditemukan atau bukan milik cabang Anda.']);
         }
+
+        $request->merge([
+            'nama_siswa'     => TextFormat::nama($request->nama_siswa),
+            'tempat_lahir'   => $request->filled('tempat_lahir') ? TextFormat::nama($request->tempat_lahir) : $request->tempat_lahir,
+            'nama_orang_tua' => TextFormat::nama($request->nama_orang_tua),
+            'email'          => TextFormat::email($request->email),
+        ]);
 
         $request->validate([
             'nama_siswa'       => 'required|string|max:255',

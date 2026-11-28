@@ -66,6 +66,7 @@
                             <i class="fa-regular fa-envelope text-sm"></i>
                         </div>
                         <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus
+                            oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                             placeholder="email@orangtua.com" 
                             class="w-full pl-10 pr-10 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]/40 focus:border-[#00a5ec] focus:bg-white transition duration-150">
                         <div id="emailSpinner" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 pointer-events-none">

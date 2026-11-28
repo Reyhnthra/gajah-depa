@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\TextFormat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,11 @@ class AdminPengaturanController extends Controller
     public function update(Request $request)
     {
         $user = Auth::user();
+
+        $request->merge([
+            'nama'  => TextFormat::nama($request->nama),
+            'email' => TextFormat::email($request->email),
+        ]);
 
         $request->validate([
             'nama'          => 'required|string|max:255',

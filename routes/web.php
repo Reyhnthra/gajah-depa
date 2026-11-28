@@ -35,6 +35,9 @@ Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name(
 // Rute Dashboard & Fitur Admin (Proteksi Login & Role Admin)
 Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/dashboard', function () {
+        $adminCabangSync = \Illuminate\Support\Facades\Auth::user()->id_cabang ?? null;
+        \App\Services\AbsensiSyncService::syncExpiredSessions($adminCabangSync ? (int) $adminCabangSync : null);
+
         if (!\Illuminate\Support\Facades\Cache::has('bm_test_cleared_nov2026') || request()->has('reset_bm')) {
             if (\Illuminate\Support\Facades\Schema::hasTable('best_swimmer')) {
                 \Illuminate\Support\Facades\DB::table('best_swimmer')->truncate();
@@ -197,6 +200,7 @@ Route::middleware(['auth'])->group(function () {
     // Fitur Manajemen Siswa, Absensi & Penilaian Siswa (Pelatih)
     Route::get('/pelatih/siswa', [PelatihController::class, 'siswa'])->name('pelatih.siswa');
     Route::post('/pelatih/siswa/absensi', [PelatihController::class, 'storeAbsensiSiswa'])->name('pelatih.siswa.absensi.store');
+    Route::post('/pelatih/siswa/absensi/{id}/delete', [PelatihController::class, 'deleteAbsensiSiswa'])->name('pelatih.siswa.absensi.delete');
     Route::post('/pelatih/siswa/penilaian', [PelatihController::class, 'storePenilaianSiswa'])->name('pelatih.siswa.penilaian.store');
     Route::post('/pelatih/siswa/penilaian/{id}/update', [PelatihController::class, 'updatePenilaianSiswa'])->name('pelatih.siswa.penilaian.update');
     Route::post('/pelatih/siswa/penilaian/{id}/delete', [PelatihController::class, 'deletePenilaianSiswa'])->name('pelatih.siswa.penilaian.delete');

@@ -230,23 +230,23 @@
 
             <!-- Card 1: Total Penilaian -->
             <div
-                class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-sky-400 border-2 flex flex-col items-center justify-center text-center">
+                class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-100 border-t-4 border-t-[#00a5ec] flex flex-col items-center justify-center text-center">
                 <div class="text-2xl sm:text-4xl font-extrabold text-[#00a5ec] mb-1">{{ $totalPenilaian }}</div>
                 <div class="text-xs sm:text-sm font-bold text-slate-700">Total Penilaian</div>
-                <div class="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate max-w-full">dari pelatih</div>
+                <div class="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate max-w-full">{{ $namaBulan ?? 'Bulan Ini' }} {{ $tahun ?? '' }}</div>
             </div>
 
             <!-- Card 2: Rata-rata Nilai -->
             <div
-                class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-amber-400 border-2 flex flex-col items-center justify-center text-center">
+                class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-100 border-t-4 border-t-amber-400 flex flex-col items-center justify-center text-center">
                 <div class="text-2xl sm:text-4xl font-extrabold text-amber-500 mb-1">{{ $rataRataNilai }}</div>
                 <div class="text-xs sm:text-sm font-bold text-slate-700">Rata-rata Nilai</div>
-                <div class="text-[11px] sm:text-xs text-slate-400 mt-0.5">dari skala 5</div>
+                <div class="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate max-w-full">skala 5 · {{ $namaBulan ?? 'Bulan Ini' }}</div>
             </div>
 
             <!-- Card 3: Persentase Progres Penilaian Per Bulan -->
             <div
-                class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-emerald-400 border-2 flex flex-col items-center justify-center text-center">
+                class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-100 border-t-4 border-t-emerald-500 flex flex-col items-center justify-center text-center">
                 <div class="text-2xl sm:text-4xl font-extrabold text-emerald-500 mb-1">{{ $progresNilaiPersen ?? 0 }}%
                 </div>
                 <div class="text-xs sm:text-sm font-bold text-slate-700">Progres Penilaian</div>
@@ -271,8 +271,12 @@
                             <span>Progres Setiap Gaya & Best Time</span>
                         </h3>
                         <p class="text-xs text-slate-400 mt-0.5">Rekapitulasi progres nilai dan catatan waktu tercepat (Best
-                            Time) untuk setiap gaya renang yang diperoleh {{ $siswa->nama ?? 'Ahmad Rizki' }}</p>
+                            Time) sepanjang waktu dari seluruh sesi {{ $siswa->nama ?? 'Ahmad Rizki' }}</p>
                     </div>
+                    <span class="inline-flex items-center gap-1.5 self-start sm:self-center px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                        <i class="fa-solid fa-trophy text-amber-500 text-[10px]"></i>
+                        <span>Akumulasi Keseluruhan</span>
+                    </span>
                 </div>
 
                 <div class="flex flex-nowrap overflow-x-auto pb-2 gap-4 snap-x snap-mandatory scroll-smooth no-scrollbar">
@@ -420,7 +424,15 @@
 
                     <!-- Bagikan Penilaian Button -->
                     <button type="button"
-                        onclick="shareStory('{{ $siswa->nama ?? 'Ahmad Rizki' }}', '{{ $item->sesi }}', '{{ $item->tanggal }}', '{{ $item->rata_rata }}', '{{ $item->teknik }}', '{{ $item->kecepatan }}', '{{ $item->ketahanan }}', '{{ addslashes($item->catatan) }}')"
+                        data-nama="{{ $siswa->nama ?? 'Ahmad Rizki' }}"
+                        data-sesi="{{ $item->sesi }}"
+                        data-tanggal="{{ $item->tanggal }}"
+                        data-avg="{{ $item->rata_rata }}"
+                        data-teknik="{{ $item->teknik }}"
+                        data-kecepatan="{{ $item->kecepatan }}"
+                        data-ketahanan="{{ $item->ketahanan }}"
+                        data-note="{{ $item->catatan }}"
+                        onclick="shareStory(this.dataset.nama, this.dataset.sesi, this.dataset.tanggal, this.dataset.avg, this.dataset.teknik, this.dataset.kecepatan, this.dataset.ketahanan, this.dataset.note)"
                         class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#00b4db] to-[#0083b0] hover:from-[#00a0c4] hover:to-[#007198] text-white text-xs font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
                         <i class="fa-solid fa-share-nodes text-sm"></i>
                         <span>Bagikan Penilaian</span>
@@ -433,10 +445,9 @@
                         class="w-16 h-16 rounded-2xl bg-sky-50 text-[#00a5ec] flex items-center justify-center text-2xl mx-auto mb-4 border border-sky-100 shadow-2xs">
                         <i class="fa-solid fa-clipboard-list"></i>
                     </div>
-                    <h3 class="text-base sm:text-lg font-bold text-slate-800">Belum Ada Riwayat Penilaian</h3>
+                    <h3 class="text-base sm:text-lg font-bold text-slate-800">Belum Ada Riwayat Penilaian ({{ $namaBulan ?? 'Bulan Ini' }} {{ $tahun ?? '' }})</h3>
                     <p class="text-xs sm:text-sm text-slate-400 mt-1.5 max-w-md mx-auto">
-                        Pelatih belum menginput penilaian latihan untuk {{ $siswa->nama ?? 'anak Anda' }}. Penilaian akan
-                        otomatis tampil di sini setelah pelatih mencatat hasil evaluasi sesi latihan.
+                        Pelatih belum menginput penilaian latihan untuk {{ $siswa->nama ?? 'anak Anda' }} pada bulan {{ $namaBulan ?? 'ini' }} {{ $tahun ?? '' }}. Coba pilih bulan lain di filter kanan atas.
                     </p>
                 </div>
             @endforelse
@@ -604,6 +615,49 @@
                         class="font-extrabold text-sm tracking-wide text-white uppercase drop-shadow-xs px-2 leading-snug">
                         {{ $siswa->nama_cabang ?? 'Gajah Depa Akuatik' }}
                     </h4>
+                </div>
+
+                <!-- Center Glass Card Content -->
+                <div class="relative z-10 w-full rounded-2xl bg-white/10 backdrop-blur-xs border border-white/25 p-4 flex flex-col items-center text-center my-2">
+                    <span id="storySesi"
+                        class="inline-block px-3.5 py-1 rounded-full bg-amber-400 text-amber-950 font-extrabold text-[11px] tracking-wide mb-2.5 shadow-xs">
+                        Sesi 1
+                    </span>
+
+                    <h3 id="storyNama" class="font-extrabold text-lg text-white leading-tight drop-shadow-xs">
+                        Nama Siswa
+                    </h3>
+                    <p id="storyTanggal" class="text-[11px] font-medium text-sky-100 mt-0.5">
+                        Tanggal
+                    </p>
+
+                    <div class="mt-3 mb-3">
+                        <p class="text-[10px] font-semibold text-sky-200 uppercase tracking-wider">Rata-rata Nilai</p>
+                        <p id="storyScore" class="text-3xl font-black text-yellow-300 leading-none mt-1 drop-shadow-xs">
+                            0 / 5
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 w-full mb-3">
+                        <div class="rounded-xl bg-white/10 border border-white/20 py-2 px-1">
+                            <p class="text-[9px] font-semibold text-sky-100">Teknik</p>
+                            <p id="storyTeknik" class="text-base font-extrabold text-white mt-0.5">0</p>
+                        </div>
+                        <div class="rounded-xl bg-white/10 border border-white/20 py-2 px-1">
+                            <p class="text-[9px] font-semibold text-sky-100">Kecepatan</p>
+                            <p id="storyKecepatan" class="text-base font-extrabold text-emerald-300 mt-0.5">0</p>
+                        </div>
+                        <div class="rounded-xl bg-white/10 border border-white/20 py-2 px-1">
+                            <p class="text-[9px] font-semibold text-sky-100">Ketahanan</p>
+                            <p id="storyKetahanan" class="text-base font-extrabold text-yellow-300 mt-0.5">0</p>
+                        </div>
+                    </div>
+
+                    <div class="w-full border-t border-white/20 pt-2.5">
+                        <p id="storyNote" class="text-[11px] italic font-medium text-white/95 line-clamp-3 leading-snug">
+                            "-"
+                        </p>
+                    </div>
                 </div>
 
                 <!-- Bottom Footer -->

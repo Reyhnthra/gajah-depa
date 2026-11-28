@@ -510,7 +510,7 @@
                 <div class="p-3 bg-sky-50/60 border border-sky-100 rounded-xl flex items-start gap-2.5 text-xs text-slate-600">
                     <i class="fa-solid fa-circle-info text-[#00a5ec] mt-0.5 text-sm shrink-0"></i>
                     <p class="text-[11px] leading-relaxed">
-                        Data akan diexport dalam format <strong>CSV (Excel compatible)</strong> memuat: Tanggal Transaksi, Tipe Transaksi, Nominal (Rp), Deskripsi, serta Rangkuman Total Pemasukan, Total Pengeluaran, dan Saldo Bersih.
+                        Data akan diexport dalam format <strong>Excel (.xlsx)</strong> memuat: Tanggal Transaksi, Tipe Transaksi, Nominal (Rp), Deskripsi, serta Rangkuman Total Pemasukan, Total Pengeluaran, dan Saldo Bersih.
                     </p>
                 </div>
 

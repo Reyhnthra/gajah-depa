@@ -225,7 +225,7 @@
                             class="w-full pl-9 pr-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec] focus:bg-white transition">
                     </div>
                     <!-- Navigasi Slide Pelatih -->
-                    <div class="hidden sm:flex items-center gap-1 bg-slate-50 p-1 border border-slate-200 rounded-xl">
+                    <div class="flex items-center gap-1 bg-slate-50 p-1 border border-slate-200 rounded-xl">
                         <button type="button" onclick="slidePelatih('left')" title="Geser ke kiri" class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 hover:text-[#00a5ec] text-slate-600 flex items-center justify-center transition shadow-xs active:scale-95">
                             <i class="fa-solid fa-chevron-left text-xs"></i>
                         </button>
@@ -233,7 +233,7 @@
                             <i class="fa-solid fa-chevron-right text-xs"></i>
                         </button>
                     </div>
-                    <button type="button" onclick="exportDataPelatih()" title="Download Data Master Pelatih (CSV)" class="bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 group">
+                    <button type="button" onclick="exportDataPelatih()" title="Download Data Master Pelatih (Excel .xlsx)" class="bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 group">
                         <i class="fa-solid fa-download text-xs text-[#00a5ec] group-hover:scale-110 transition-transform"></i>
                         <span>Export</span>
                     </button>
@@ -248,12 +248,12 @@
             <div class="relative group/slider">
                 <!-- Floating Nav Button Prev -->
                 <button type="button" onclick="slidePelatih('left')" title="Geser ke kiri"
-                    class="hidden md:flex absolute -left-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white shadow-lg border border-slate-200 text-slate-600 hover:text-[#00a5ec] hover:border-[#00a5ec] items-center justify-center transition z-20 opacity-0 group-hover/slider:opacity-100 active:scale-90">
+                    class="flex absolute -left-2 md:-left-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white shadow-lg border border-slate-200 text-slate-600 hover:text-[#00a5ec] hover:border-[#00a5ec] items-center justify-center transition z-20 opacity-90 md:opacity-0 md:group-hover/slider:opacity-100 active:scale-90 cursor-pointer">
                     <i class="fa-solid fa-chevron-left text-xs"></i>
                 </button>
                 <!-- Floating Nav Button Next -->
                 <button type="button" onclick="slidePelatih('right')" title="Geser ke kanan"
-                    class="hidden md:flex absolute -right-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white shadow-lg border border-slate-200 text-slate-600 hover:text-[#00a5ec] hover:border-[#00a5ec] items-center justify-center transition z-20 opacity-0 group-hover/slider:opacity-100 active:scale-90">
+                    class="flex absolute -right-2 md:-right-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white shadow-lg border border-slate-200 text-slate-600 hover:text-[#00a5ec] hover:border-[#00a5ec] items-center justify-center transition z-20 opacity-90 md:opacity-0 md:group-hover/slider:opacity-100 active:scale-90 cursor-pointer">
                     <i class="fa-solid fa-chevron-right text-xs"></i>
                 </button>
 
@@ -564,6 +564,7 @@
                 <div>
                     <label for="nama" class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap</label>
                     <input type="text" id="nama" name="nama" required placeholder="Masukkan nama lengkap"
+                        onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                         class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                 </div>
 
@@ -571,6 +572,7 @@
                 <div>
                     <label for="tempat_lahir" class="block font-semibold text-slate-700 mb-1.5">Tempat Lahir</label>
                     <input type="text" id="tempat_lahir" name="tempat_lahir" required placeholder="Contoh: Jakarta / Sumedang"
+                        onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                         class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                 </div>
 
@@ -585,6 +587,7 @@
                 <div>
                     <label for="email" class="block font-semibold text-slate-700 mb-1.5">Email</label>
                     <input type="email" id="email" name="email" required placeholder="email@example.com"
+                        oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                         class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                 </div>
 
@@ -891,6 +894,7 @@
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap <span class="text-rose-500">*</span></label>
                             <input type="text" id="editNama" name="nama" required
+                                onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                 class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                         </div>
 
@@ -898,6 +902,7 @@
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1.5">Email <span class="text-rose-500">*</span></label>
                             <input type="email" id="editEmail" name="email" required
+                                oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                                 class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                         </div>
 
@@ -913,6 +918,7 @@
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1.5">Tempat Lahir <span class="text-rose-500">*</span></label>
                                 <input type="text" id="editTempatLahir" name="tempat_lahir" required
+                                    onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                     class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                             </div>
                             <div>
@@ -1061,7 +1067,7 @@
                 <div class="p-3 bg-sky-50/60 border border-sky-100 rounded-xl flex items-start gap-2.5 text-xs text-slate-600">
                     <i class="fa-solid fa-circle-info text-[#00a5ec] mt-0.5 text-sm shrink-0"></i>
                     <p id="exportPelatihInfoText" class="text-[11px] leading-relaxed">
-                        Data akan diexport dalam format <strong>CSV (Excel compatible)</strong> memuat rangkuman per pelatih: Nama Pelatih, Total Hadir, Total Izin, dan Total Sakit.
+                        Data akan diexport dalam format <strong>Excel (.xlsx)</strong> memuat rangkuman per pelatih: Nama Pelatih, Total Hadir, Total Izin, dan Total Sakit.
                     </p>
                 </div>
 
@@ -1625,11 +1631,11 @@
             if (format === 'sesi') {
                 if (radioSesi) radioSesi.checked = true;
                 if (titleEl) titleEl.textContent = 'Export Log Kehadiran Per Sesi Pelatih';
-                if (infoEl) infoEl.innerHTML = 'Data akan diexport dalam format <strong>CSV (Excel compatible)</strong> memuat rincian absensi harian per sesi: Tanggal Kehadiran, Nama Pelatih, Status Kehadiran, dan Keterangan.';
+                if (infoEl) infoEl.innerHTML = 'Data akan diexport dalam format <strong>Excel (.xlsx)</strong> memuat rincian absensi harian per sesi: Tanggal Kehadiran, Nama Pelatih, Status Kehadiran, dan Keterangan.';
             } else {
                 if (radioRekap) radioRekap.checked = true;
                 if (titleEl) titleEl.textContent = 'Export Rekap Absensi Per Pelatih';
-                if (infoEl) infoEl.innerHTML = 'Data akan diexport dalam format <strong>CSV (Excel compatible)</strong> memuat rangkuman per pelatih: Nama Pelatih, Total Hadir, Total Izin, dan Total Sakit.';
+                if (infoEl) infoEl.innerHTML = 'Data akan diexport dalam format <strong>Excel (.xlsx)</strong> memuat rangkuman per pelatih: Nama Pelatih, Total Hadir, Total Izin, dan Total Sakit.';
             }
         }
 

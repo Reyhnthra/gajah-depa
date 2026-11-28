@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\TextFormat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +20,7 @@ class PasswordResetController extends Controller
     // Memproses kirim email link reset password
     public function sendResetLinkEmail(Request $request)
     {
+        $request->merge(['email' => TextFormat::email($request->email)]);
         $request->validate([
             'email' => 'required|email',
         ], [
@@ -52,6 +54,7 @@ class PasswordResetController extends Controller
     // Memproses update password baru
     public function reset(Request $request)
     {
+        $request->merge(['email' => TextFormat::email($request->email)]);
         $request->validate([
             'token'    => 'required',
             'email'    => 'required|email',

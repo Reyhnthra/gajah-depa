@@ -67,6 +67,7 @@
                             <i class="fa-regular fa-envelope text-sm"></i>
                         </div>
                         <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus
+                            oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                             placeholder="email@contoh.com" 
                             class="w-full pl-10 pr-4 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]/40 focus:border-[#00a5ec] focus:bg-white transition duration-150">
                     </div>

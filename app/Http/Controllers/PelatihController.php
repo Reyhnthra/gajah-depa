@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Services\AbsensiSyncService;
+use App\Support\TextFormat;
 use Carbon\Carbon;
 
 class PelatihController extends Controller
@@ -51,6 +53,7 @@ class PelatihController extends Controller
         return [
             'pelatih'           => $pelatih,
             'pelatihId'         => $pelatihId,
+            'namaPelatih'       => $user->nama ?? 'Pelatih',
             'cabangPelatihList' => $cabangPelatihList,
             'idCabang'          => $idCabang,
             'namaCabang'        => $namaCabang,
@@ -273,6 +276,8 @@ class PelatihController extends Controller
         $cabangPelatihList  = $data['cabangPelatihList'];
         $idCabang           = $data['idCabang'];
         $namaCabang         = $data['namaCabang'];
+
+        AbsensiSyncService::syncExpiredSessions((int) $idCabang);
 
         $latestDate = DB::table('absensi_siswa')
             ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
@@ -558,9 +563,12 @@ class PelatihController extends Controller
     {
         $data = $this->getPelatihAndCabang();
         $pelatihId          = $data['pelatihId'];
+        $namaPelatih        = $data['namaPelatih'];
         $cabangPelatihList  = $data['cabangPelatihList'];
         $idCabang           = $data['idCabang'];
         $namaCabang         = $data['namaCabang'];
+
+        AbsensiSyncService::syncExpiredSessions((int) $idCabang);
 
         $activeTab       = $request->input('tab', 'data_siswa');
         $tanggal         = $request->input('tanggal');
@@ -636,11 +644,14 @@ class PelatihController extends Controller
         $absensiQuery = DB::table('absensi_siswa')
             ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
             ->leftJoin('kelas', 'siswa.id_kelas', '=', 'kelas.id')
+            ->leftJoin('pelatih as pelatih_absen', 'absensi_siswa.id_pelatih', '=', 'pelatih_absen.id')
+            ->leftJoin('users as user_pelatih_absen', 'pelatih_absen.id_user', '=', 'user_pelatih_absen.id')
             ->select(
                 'absensi_siswa.*',
                 'siswa.nama as nama_siswa',
                 'siswa.id_kelas',
                 'kelas.nama as nama_kelas',
+                'user_pelatih_absen.nama as nama_pelatih_absen',
                 DB::raw('(SELECT COUNT(*) FROM pencapaian_siswa WHERE pencapaian_siswa.id_siswa = absensi_siswa.id_siswa AND (DATE(pencapaian_siswa.tanggal_catat) = absensi_siswa.tanggal_kehadiran OR DATE(pencapaian_siswa.created_at) = absensi_siswa.tanggal_kehadiran)) as jumlah_penilaian')
             )
             ->where('siswa.id_cabang', $idCabang)
@@ -661,7 +672,8 @@ class PelatihController extends Controller
                 $q->where('siswa.nama', 'like', "%{$kw}%")
                   ->orWhere('kelas.nama', 'like', "%{$kw}%")
                   ->orWhere('absensi_siswa.status_kehadiran', 'like', "%{$kw}%")
-                  ->orWhere('absensi_siswa.keterangan', 'like', "%{$kw}%");
+                  ->orWhere('absensi_siswa.keterangan', 'like', "%{$kw}%")
+                  ->orWhere('user_pelatih_absen.nama', 'like', "%{$kw}%");
             });
         }
 
@@ -753,23 +765,47 @@ class PelatihController extends Controller
         // Data absensi cabang untuk validasi siswa yang sudah absen per tanggal
         $semuaAbsensi = DB::table('absensi_siswa')
             ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
+            ->leftJoin('pelatih as pelatih_absen', 'absensi_siswa.id_pelatih', '=', 'pelatih_absen.id')
+            ->leftJoin('users as user_pelatih_absen', 'pelatih_absen.id_user', '=', 'user_pelatih_absen.id')
             ->where('siswa.id_cabang', $idCabang)
-            ->select('absensi_siswa.id_siswa', 'absensi_siswa.tanggal_kehadiran', 'absensi_siswa.status_kehadiran')
+            ->select(
+                'absensi_siswa.id_siswa',
+                'absensi_siswa.tanggal_kehadiran',
+                'absensi_siswa.status_kehadiran',
+                'absensi_siswa.id_pelatih',
+                'absensi_siswa.keterangan',
+                'user_pelatih_absen.nama as nama_pelatih'
+            )
             ->get();
 
         $absensiMap = [];
         foreach ($semuaAbsensi as $abs) {
             $tgl = Carbon::parse($abs->tanggal_kehadiran)->format('Y-m-d');
-            $absensiMap[$tgl][$abs->id_siswa] = $abs->status_kehadiran;
+            $absensiMap[$tgl][$abs->id_siswa] = [
+                'status'       => $abs->status_kehadiran,
+                'id_pelatih'   => $abs->id_pelatih ? (int) $abs->id_pelatih : null,
+                'nama_pelatih' => $abs->nama_pelatih ?? null,
+                'keterangan'   => $abs->keterangan ?? null,
+            ];
         }
 
-        // Tanggal absensi terbaru yang memiliki siswa hadir di cabang ini
+        // Tanggal absensi terbaru yang memiliki siswa hadir untuk coach ini (fallback ke cabang)
         $latestHadirDate = DB::table('absensi_siswa')
             ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
             ->where('siswa.id_cabang', $idCabang)
             ->where('absensi_siswa.status_kehadiran', 'hadir')
+            ->where('absensi_siswa.id_pelatih', $pelatihId)
             ->orderBy('absensi_siswa.tanggal_kehadiran', 'desc')
             ->value('absensi_siswa.tanggal_kehadiran');
+
+        if (!$latestHadirDate) {
+            $latestHadirDate = DB::table('absensi_siswa')
+                ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
+                ->where('siswa.id_cabang', $idCabang)
+                ->where('absensi_siswa.status_kehadiran', 'hadir')
+                ->orderBy('absensi_siswa.tanggal_kehadiran', 'desc')
+                ->value('absensi_siswa.tanggal_kehadiran');
+        }
 
         // Riwayat Absensi & Pencapaian per Siswa (untuk modal detail siswa seperti di Admin)
         $absensi_per_siswa = DB::table('absensi_siswa')
@@ -810,6 +846,7 @@ class PelatihController extends Controller
 
         return view('pelatih.siswa', compact(
             'pelatihId',
+            'namaPelatih',
             'activeTab',
             'namaCabang',
             'kelasList',
@@ -916,45 +953,203 @@ class PelatihController extends Controller
     }
 
     /**
-     * Simpan Absensi Siswa per Kelas
+     * Simpan Absensi Siswa per Kelas (parsial per coach yang mengabsen)
      */
     public function storeAbsensiSiswa(Request $request)
     {
         $request->validate([
             'tanggal'          => 'required|date',
             'id_kelas'         => 'required|exists:kelas,id',
+            'selected_siswa'   => 'required|array|min:1',
+            'selected_siswa.*' => 'integer|exists:siswa,id',
             'status_kehadiran' => 'required|array',
+        ], [
+            'selected_siswa.required' => 'Pilih minimal satu siswa yang akan diabsen.',
+            'selected_siswa.min'      => 'Pilih minimal satu siswa yang akan diabsen.',
         ]);
 
-        $tanggal = $request->tanggal;
-        $idKelas = $request->id_kelas;
+        $data        = $this->getPelatihAndCabang();
+        $pelatihId   = (int) $data['pelatihId'];
+        $idCabang    = (int) $data['idCabang'];
+        $namaPelatih = $data['namaPelatih'] ?? (Auth::user()->nama ?? 'Pelatih');
 
-        foreach ($request->status_kehadiran as $idSiswa => $status) {
-            $keterangan = $request->keterangan[$idSiswa] ?? null;
+        $tanggal = Carbon::parse($request->tanggal)->toDateString();
+        $idKelas = (int) $request->id_kelas;
 
-            DB::table('absensi_siswa')->updateOrInsert(
-                [
-                    'tanggal_kehadiran' => $tanggal,
-                    'id_siswa'          => $idSiswa,
-                ],
-                [
-                    'status_kehadiran'  => $status,
-                    'keterangan'        => $keterangan,
-                    'created_at'        => now(),
-                    'updated_at'        => now(),
-                ]
-            );
+        $kelasValid = DB::table('kelas')
+            ->where('id', $idKelas)
+            ->where('id_cabang', $idCabang)
+            ->first();
+
+        if (!$kelasValid) {
+            return redirect()->route('pelatih.siswa', ['tab' => 'absensi_siswa'])
+                ->with('error', 'Kelas tidak ditemukan pada cabang aktif.');
         }
 
-        $carbonTgl = Carbon::parse($tanggal);
-        $namaKelas = DB::table('kelas')->where('id', $idKelas)->value('nama') ?? 'Kelas';
+        $selectedIds = array_values(array_unique(array_map('intval', $request->selected_siswa)));
+        $statusMap   = $request->input('status_kehadiran', []);
 
-        return redirect()->route('pelatih.siswa', [
+        $savedCount  = 0;
+        $skippedList = [];
+
+        DB::transaction(function () use ($selectedIds, $statusMap, $tanggal, $idKelas, $idCabang, $pelatihId, $namaPelatih, &$savedCount, &$skippedList) {
+            $now = now();
+
+            foreach ($selectedIds as $idSiswa) {
+                $siswa = DB::table('siswa')
+                    ->where('id', $idSiswa)
+                    ->where('id_cabang', $idCabang)
+                    ->where('id_kelas', $idKelas)
+                    ->first();
+
+                if (!$siswa) {
+                    continue;
+                }
+
+                $status = $statusMap[$idSiswa] ?? 'hadir';
+                if (!in_array($status, ['hadir', 'izin', 'sakit'], true)) {
+                    $status = 'hadir';
+                }
+
+                $keterangan = "Oleh Coach {$namaPelatih}";
+
+                $existing = DB::table('absensi_siswa')
+                    ->whereDate('tanggal_kehadiran', $tanggal)
+                    ->where('id_siswa', $idSiswa)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    $isAutoAlpha = ($existing->status_kehadiran === 'tidak_hadir' && empty($existing->id_pelatih));
+
+                    if (!$isAutoAlpha) {
+                        $coachSebelumnya = null;
+                        if (!empty($existing->id_pelatih)) {
+                            $coachSebelumnya = DB::table('pelatih')
+                                ->join('users', 'pelatih.id_user', '=', 'users.id')
+                                ->where('pelatih.id', $existing->id_pelatih)
+                                ->value('users.nama');
+                        }
+                        $statusLabel = match ($existing->status_kehadiran) {
+                            'hadir'       => 'Hadir',
+                            'izin'        => 'Izin',
+                            'sakit'       => 'Sakit',
+                            'tidak_hadir' => 'Tidak Hadir',
+                            default       => ucfirst($existing->status_kehadiran),
+                        };
+                        $infoCoach = $coachSebelumnya ? " oleh Coach {$coachSebelumnya}" : '';
+                        $skippedList[] = "{$siswa->nama} (sudah {$statusLabel}{$infoCoach})";
+                        continue;
+                    }
+
+                    DB::table('absensi_siswa')->where('id', $existing->id)->update([
+                        'status_kehadiran' => $status,
+                        'id_pelatih'       => $pelatihId,
+                        'keterangan'       => $keterangan,
+                        'updated_at'       => $now,
+                    ]);
+                    $savedCount++;
+                    continue;
+                }
+
+                DB::table('absensi_siswa')->insert([
+                    'tanggal_kehadiran' => $tanggal,
+                    'status_kehadiran'  => $status,
+                    'keterangan'        => $keterangan,
+                    'id_siswa'          => $idSiswa,
+                    'id_pelatih'        => $pelatihId,
+                    'created_at'        => $now,
+                    'updated_at'        => $now,
+                ]);
+                $savedCount++;
+            }
+        });
+
+        $carbonTgl = Carbon::parse($tanggal);
+        $namaKelas = $kelasValid->nama ?? 'Kelas';
+
+        $redirect = redirect()->route('pelatih.siswa', [
             'tab'      => 'absensi_siswa',
             'id_kelas' => $idKelas,
             'bulan'    => $carbonTgl->format('m'),
             'tahun'    => $carbonTgl->format('Y'),
-        ])->with('success', "Absensi siswa {$namaKelas} ({$carbonTgl->translatedFormat('d F Y')}) berhasil disimpan.");
+        ]);
+
+        if ($savedCount > 0 && empty($skippedList)) {
+            return $redirect->with('success', "Berhasil menyimpan {$savedCount} absensi siswa {$namaKelas} ({$carbonTgl->translatedFormat('d F Y')}).");
+        }
+
+        if ($savedCount > 0 && !empty($skippedList)) {
+            $skippedInfo = implode(', ', $skippedList);
+            return $redirect
+                ->with('success', "Berhasil menyimpan {$savedCount} absensi siswa {$namaKelas} ({$carbonTgl->translatedFormat('d F Y')}).")
+                ->with('error', "Sebagian siswa dilewati karena sudah diabsen sebelumnya: {$skippedInfo}.");
+        }
+
+        $skippedInfo = !empty($skippedList) ? implode(', ', $skippedList) : 'tidak ada siswa valid yang dipilih';
+        return $redirect->with('error', "Tidak ada absensi baru yang disimpan ({$skippedInfo}).");
+    }
+
+    /**
+     * Batalkan / Hapus Absensi Siswa (hanya oleh coach yang mengabsen dan belum ada penilaian)
+     */
+    public function deleteAbsensiSiswa(Request $request, $id)
+    {
+        $absensi = DB::table('absensi_siswa')->where('id', $id)->first();
+        if (!$absensi) {
+            return redirect()->route('pelatih.siswa', ['tab' => 'absensi_siswa'])
+                ->with('error', 'Data absensi tidak ditemukan.');
+        }
+
+        $data      = $this->getPelatihAndCabang();
+        $pelatihId = (int) $data['pelatihId'];
+        $idCabang  = (int) $data['idCabang'];
+
+        $siswa = DB::table('siswa')
+            ->where('id', $absensi->id_siswa)
+            ->where('id_cabang', $idCabang)
+            ->first();
+
+        if (!$siswa) {
+            return redirect()->route('pelatih.siswa', ['tab' => 'absensi_siswa'])
+                ->with('error', 'Data siswa tidak ditemukan pada cabang aktif.');
+        }
+
+        if (empty($absensi->id_pelatih) || (int) $absensi->id_pelatih !== $pelatihId) {
+            $pengabsen = !empty($absensi->id_pelatih)
+                ? (DB::table('pelatih')
+                    ->join('users', 'pelatih.id_user', '=', 'users.id')
+                    ->where('pelatih.id', $absensi->id_pelatih)
+                    ->value('users.nama') ?? 'coach lain')
+                : 'sistem';
+
+            return redirect()->route('pelatih.siswa', ['tab' => 'absensi_siswa', 'id_kelas' => $siswa->id_kelas])
+                ->with('error', "Akses Ditolak: Absensi ini dicatat oleh {$pengabsen}. Anda hanya dapat membatalkan absensi yang Anda input sendiri.");
+        }
+
+        $tglAbsensi = Carbon::parse($absensi->tanggal_kehadiran)->toDateString();
+        $sudahDinilai = DB::table('pencapaian_siswa')
+            ->where('id_siswa', $absensi->id_siswa)
+            ->where(function ($q) use ($tglAbsensi) {
+                $q->whereDate('tanggal_catat', $tglAbsensi)
+                  ->orWhereDate('created_at', $tglAbsensi);
+            })
+            ->exists();
+
+        if ($sudahDinilai) {
+            return redirect()->route('pelatih.siswa', ['tab' => 'absensi_siswa', 'id_kelas' => $siswa->id_kelas])
+                ->with('error', "Absensi {$siswa->nama} tidak dapat dibatalkan karena sudah memiliki penilaian pada tanggal tersebut. Hapus penilaiannya terlebih dahulu.");
+        }
+
+        DB::table('absensi_siswa')->where('id', $id)->delete();
+
+        $carbonTgl = Carbon::parse($tglAbsensi);
+        return redirect()->route('pelatih.siswa', [
+            'tab'      => 'absensi_siswa',
+            'id_kelas' => $siswa->id_kelas,
+            'bulan'    => $carbonTgl->format('m'),
+            'tahun'    => $carbonTgl->format('Y'),
+        ])->with('success', "Absensi {$siswa->nama} ({$carbonTgl->translatedFormat('d F Y')}) berhasil dibatalkan.");
     }
 
     /**
@@ -971,7 +1166,7 @@ class PelatihController extends Controller
             'ketahanan'   => 'required|integer|min:1|max:5',
         ]);
 
-        $tanggal = $request->tanggal;
+        $tanggal = Carbon::parse($request->tanggal)->toDateString();
         $idSiswa = $request->id_siswa;
 
         $siswa = DB::table('siswa')->where('id', $idSiswa)->first();
@@ -982,7 +1177,7 @@ class PelatihController extends Controller
         // Cek validasi absensi: Siswa harus sudah diabsen dan berstatus 'hadir'
         $absensi = DB::table('absensi_siswa')
             ->where('id_siswa', $idSiswa)
-            ->where('tanggal_kehadiran', $tanggal)
+            ->whereDate('tanggal_kehadiran', $tanggal)
             ->first();
 
         if (!$absensi) {
@@ -1004,6 +1199,21 @@ class PelatihController extends Controller
                 ->with('error', "Gagal menambah penilaian: Siswa {$namaSiswa} tercatat '{$statusStr}' pada tanggal {$tglFormatted}. Penilaian hanya dapat diberikan kepada siswa yang hadir.");
         }
 
+        $data = $this->getPelatihAndCabang();
+        $pelatihId = (int) $data['pelatihId'];
+
+        // Hanya coach yang mengabsen siswa tersebut yang berhak memberikan penilaian
+        if (!empty($absensi->id_pelatih) && (int) $absensi->id_pelatih !== $pelatihId) {
+            $pengabsen = DB::table('pelatih')
+                ->join('users', 'pelatih.id_user', '=', 'users.id')
+                ->where('pelatih.id', $absensi->id_pelatih)
+                ->value('users.nama') ?? 'coach lain';
+
+            return redirect()->route('pelatih.siswa', ['tab' => 'penilaian_siswa', 'id_kelas' => $idKelas])
+                ->withInput()
+                ->with('error', "Gagal menambah penilaian: Pada tanggal {$tglFormatted}, {$namaSiswa} diabsen oleh Coach {$pengabsen}. Hanya coach yang mengabsen siswa tersebut yang dapat memberikan penilaian.");
+        }
+
         $waktu = null;
         if ($request->filled('waktu_mm') || $request->filled('waktu_ss') || $request->filled('waktu_ms')) {
             $mm = str_pad($request->input('waktu_mm', '00'), 2, '0', STR_PAD_LEFT);
@@ -1013,9 +1223,6 @@ class PelatihController extends Controller
         } elseif ($request->filled('catatan_waktu')) {
             $waktu = $request->catatan_waktu;
         }
-
-        $data = $this->getPelatihAndCabang();
-        $pelatihId = $data['pelatihId'];
 
         DB::table('pencapaian_siswa')->insert([
             'id_siswa'       => $idSiswa,
@@ -1160,6 +1367,12 @@ class PelatihController extends Controller
     public function updatePengaturan(Request $request)
     {
         $user = Auth::user();
+
+        $request->merge([
+            'nama'         => TextFormat::nama($request->nama),
+            'email'        => TextFormat::email($request->email),
+            'tempat_lahir' => $request->filled('tempat_lahir') ? TextFormat::nama($request->tempat_lahir) : $request->tempat_lahir,
+        ]);
 
         $request->validate([
             'nama'          => 'required|string|max:255',

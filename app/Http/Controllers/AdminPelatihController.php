@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use App\Models\User;
+use App\Support\TextFormat;
+use App\Support\XlsxExporter;
 
 class AdminPelatihController extends Controller
 {
@@ -290,66 +292,51 @@ class AdminPelatihController extends Controller
         }
         $absensi = $absensiQuery->get()->groupBy('id_pelatih');
 
-        $filename = 'data_pelatih_gajah_depa_' . date('Ymd_His') . '.csv';
+        $filename = 'data_pelatih_gajah_depa_' . date('Ymd_His') . '.xlsx';
 
         $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Pragma'              => 'no-cache',
-            'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires'             => '0',
+            'No',
+            'ID Pelatih',
+            'Nama Lengkap',
+            'Email',
+            'No. HP / WhatsApp',
+            'Tempat Lahir',
+            'Tanggal Lahir',
+            'No. Rekening',
+            'Status',
+            'Total Hadir',
+            'Total Izin',
+            'Total Sakit',
         ];
 
-        $callback = function () use ($pelatih, $absensi) {
-            $handle = fopen('php://output', 'w');
-            // Menulis UTF-8 BOM agar Microsoft Excel membaca karakter dengan benar
-            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        $rows = [];
+        $no = 1;
+        foreach ($pelatih as $item) {
+            $riwayat = $absensi->get($item->id_pelatih, collect([]));
+            $hadir   = (int) $riwayat->where('status_kehadiran', 'hadir')->count();
+            $izin    = (int) $riwayat->where('status_kehadiran', 'izin')->count();
+            $sakit   = (int) $riwayat->where('status_kehadiran', 'sakit')->count();
 
-            fputcsv($handle, [
-                'No',
-                'ID Pelatih',
-                'Nama Lengkap',
-                'Email',
-                'No. HP / WhatsApp',
-                'Tempat Lahir',
-                'Tanggal Lahir',
-                'No. Rekening',
-                'Status',
-                'Total Hadir',
-                'Total Izin',
-                'Total Sakit',
-            ]);
+            $formattedId = 'PL' . str_pad($item->id_pelatih, 3, '0', STR_PAD_LEFT);
+            $tglLahir    = $item->tanggal_lahir ? date('d/m/Y', strtotime($item->tanggal_lahir)) : '-';
 
-            $no = 1;
-            foreach ($pelatih as $item) {
-                $riwayat = $absensi->get($item->id_pelatih, collect([]));
-                $hadir   = $riwayat->where('status_kehadiran', 'hadir')->count();
-                $izin    = $riwayat->where('status_kehadiran', 'izin')->count();
-                $sakit   = $riwayat->where('status_kehadiran', 'sakit')->count();
+            $rows[] = [
+                $no++,
+                $formattedId,
+                $item->nama,
+                $item->email,
+                $item->no_hp ?? '-',
+                $item->tempat_lahir ?? '-',
+                $tglLahir,
+                $item->no_rek ? (string) $item->no_rek : '-',
+                ucfirst($item->status),
+                $hadir,
+                $izin,
+                $sakit,
+            ];
+        }
 
-                $formattedId = 'PL' . str_pad($item->id_pelatih, 3, '0', STR_PAD_LEFT);
-                $tglLahir    = $item->tanggal_lahir ? date('d/m/Y', strtotime($item->tanggal_lahir)) : '-';
-
-                fputcsv($handle, [
-                    $no++,
-                    $formattedId,
-                    $item->nama,
-                    $item->email,
-                    $item->no_hp ?? '-',
-                    $item->tempat_lahir ?? '-',
-                    $tglLahir,
-                    $item->no_rek ? "'" . $item->no_rek : '-',
-                    ucfirst($item->status),
-                    $hadir,
-                    $izin,
-                    $sakit,
-                ]);
-            }
-
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return XlsxExporter::download($filename, $headers, $rows, 'Data Pelatih');
     }
 
     // Export 2: Absensi Pelatih ke file CSV (Mendukung format 'rekap' per pelatih atau format 'sesi' log per sesi)
@@ -416,51 +403,38 @@ class AdminPelatihController extends Controller
                                      ->orderBy('nama_pelatih', 'asc')
                                      ->get();
 
-            $filename = 'log_absensi_pelatih_' . $labelRentang . '_' . date('His') . '.csv';
+            $filename = 'log_absensi_pelatih_' . $labelRentang . '_' . date('His') . '.xlsx';
 
             $headers = [
-                'Content-Type'        => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-                'Pragma'              => 'no-cache',
-                'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-                'Expires'             => '0',
+                'No',
+                'Tanggal Kehadiran',
+                'Nama Pelatih',
+                'Status Kehadiran',
+                'Keterangan',
             ];
 
-            $callback = function () use ($absensi) {
-                $handle = fopen('php://output', 'w');
-                fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            $rows = [];
+            $no = 1;
+            foreach ($absensi as $row) {
+                $status = match($row->status_kehadiran) {
+                    'hadir' => 'Hadir',
+                    'izin'  => 'Izin',
+                    'sakit' => 'Sakit',
+                    default => ucfirst($row->status_kehadiran),
+                };
 
-                fputcsv($handle, [
-                    'No',
-                    'Tanggal Kehadiran',
-                    'Nama Pelatih',
-                    'Status Kehadiran',
-                    'Keterangan',
-                ]);
+                $tgl = date('d/m/Y', strtotime($row->tanggal_kehadiran));
 
-                $no = 1;
-                foreach ($absensi as $row) {
-                    $status = match($row->status_kehadiran) {
-                        'hadir' => 'Hadir',
-                        'izin'  => 'Izin',
-                        'sakit' => 'Sakit',
-                        default => ucfirst($row->status_kehadiran),
-                    };
+                $rows[] = [
+                    $no++,
+                    $tgl,
+                    $row->nama_pelatih,
+                    $status,
+                    $row->keterangan ?? '-',
+                ];
+            }
 
-                    $tgl = date('d/m/Y', strtotime($row->tanggal_kehadiran));
-
-                    fputcsv($handle, [
-                        $no++,
-                        $tgl,
-                        $row->nama_pelatih,
-                        $status,
-                        $row->keterangan ?? '-',
-                    ]);
-                }
-                fclose($handle);
-            };
-
-            return response()->stream($callback, 200, $headers);
+            return XlsxExporter::download($filename, $headers, $rows, 'Log Absensi Pelatih');
         }
 
         // Pilihan 2: Rekap Per Pelatih (No, Nama Pelatih, Total Hadir, Total Izin, Total Sakit)
@@ -508,53 +482,45 @@ class AdminPelatihController extends Controller
 
         $absensi = $queryAbsensi->get()->groupBy('id_pelatih');
 
-        $filename = 'rekap_absensi_pelatih_' . $labelRentang . '_' . date('His') . '.csv';
+        $filename = 'rekap_absensi_pelatih_' . $labelRentang . '_' . date('His') . '.xlsx';
 
         $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Pragma'              => 'no-cache',
-            'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires'             => '0',
+            'No',
+            'Nama Pelatih',
+            'Total Hadir',
+            'Total Izin',
+            'Total Sakit',
         ];
 
-        $callback = function () use ($pelatih, $absensi) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        $rows = [];
+        $no = 1;
+        foreach ($pelatih as $item) {
+            $riwayat = $absensi->get($item->id_pelatih, collect([]));
+            $hadir   = (int) $riwayat->where('status_kehadiran', 'hadir')->count();
+            $izin    = (int) $riwayat->where('status_kehadiran', 'izin')->count();
+            $sakit   = (int) $riwayat->where('status_kehadiran', 'sakit')->count();
 
-            fputcsv($handle, [
-                'No',
-                'Nama Pelatih',
-                'Total Hadir',
-                'Total Izin',
-                'Total Sakit',
-            ]);
+            $rows[] = [
+                $no++,
+                $item->nama_pelatih,
+                $hadir,
+                $izin,
+                $sakit,
+            ];
+        }
 
-            $no = 1;
-            foreach ($pelatih as $item) {
-                $riwayat = $absensi->get($item->id_pelatih, collect([]));
-                $hadir   = $riwayat->where('status_kehadiran', 'hadir')->count();
-                $izin    = $riwayat->where('status_kehadiran', 'izin')->count();
-                $sakit   = $riwayat->where('status_kehadiran', 'sakit')->count();
-
-                fputcsv($handle, [
-                    $no++,
-                    $item->nama_pelatih,
-                    $hadir,
-                    $izin,
-                    $sakit,
-                ]);
-            }
-
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return XlsxExporter::download($filename, $headers, $rows, 'Rekap Absensi Pelatih');
     }
 
     // Memproses Tambah Pelatih Baru
     public function store(Request $request)
     {
+        $request->merge([
+            'nama'         => TextFormat::nama($request->nama),
+            'tempat_lahir' => TextFormat::nama($request->tempat_lahir),
+            'email'        => TextFormat::email($request->email),
+        ]);
+
         $request->validate([
             'nama'          => 'required|string|max:255',
             'tempat_lahir'  => 'required|string|max:255',
@@ -809,6 +775,12 @@ class AdminPelatihController extends Controller
                 return redirect()->back()->withErrors(['msg' => 'Data pelatih tidak terdaftar di cabang ini.']);
             }
         }
+
+        $request->merge([
+            'nama'         => TextFormat::nama($request->nama),
+            'tempat_lahir' => TextFormat::nama($request->tempat_lahir),
+            'email'        => TextFormat::email($request->email),
+        ]);
 
         $request->validate([
             'nama'          => 'required|string|max:255',

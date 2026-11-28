@@ -253,7 +253,7 @@
                         <input type="text" id="searchSiswaInput" oninput="filterSiswaTable()" value="{{ request('search_siswa') }}" placeholder="Cari nama, ID, kelas..."
                             class="w-full pl-9 pr-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec] focus:bg-white transition">
                     </div>
-                    <button type="button" onclick="exportDataSiswa()" title="Download Data Master Siswa (CSV)" class="bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 group">
+                    <button type="button" onclick="exportDataSiswa()" title="Download Data Master Siswa (Excel .xlsx)" class="bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 group">
                         <i class="fa-solid fa-download text-xs text-[#00a5ec] group-hover:scale-110 transition-transform"></i>
                         <span>Export</span>
                     </button>
@@ -626,7 +626,7 @@
                         <p class="text-xs text-slate-400 ml-9" id="sesiModalSubtitle">-</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="exportSesiIni()" title="Export Absensi Sesi Ini ke CSV" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
+                        <button type="button" onclick="exportSesiIni()" title="Export Absensi Sesi Ini ke Excel (.xlsx)" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
                             <i class="fa-solid fa-download text-xs text-[#00a5ec]"></i>
                             <span>Export Sesi</span>
                         </button>
@@ -779,7 +779,7 @@
                     <div class="p-3 bg-sky-50/60 border border-sky-100 rounded-xl flex items-start gap-2.5 text-xs text-slate-600">
                         <i class="fa-solid fa-circle-info text-[#00a5ec] mt-0.5 text-sm shrink-0"></i>
                         <p id="exportInfoText" class="text-[11px] leading-relaxed">
-                            Data akan diexport dalam format <strong>CSV (Excel compatible)</strong> memuat rangkuman per siswa: Nama Siswa, Kelas, Total Hadir, Total Izin, Total Sakit, dan Total Alfa.
+                            Data akan diexport dalam format <strong>Excel (.xlsx)</strong> memuat rangkuman per siswa: Nama Siswa, Kelas, Total Hadir, Total Izin, Total Sakit, dan Total Alfa.
                         </p>
                     </div>
 
@@ -938,6 +938,7 @@
                 <div>
                     <label for="nama_siswa" class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap <span class="text-rose-500">*</span></label>
                     <input type="text" id="nama_siswa" name="nama_siswa" value="{{ old('nama_siswa') }}" required placeholder="Masukkan nama lengkap siswa"
+                        onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                         class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                 </div>
 
@@ -946,6 +947,7 @@
                     <div>
                         <label for="tempat_lahir" class="block font-semibold text-slate-700 mb-1.5">Tempat Lahir <span class="text-rose-500">*</span></label>
                         <input type="text" id="tempat_lahir" name="tempat_lahir" value="{{ old('tempat_lahir') }}" required placeholder="Kota kelahiran (contoh: Sumedang)"
+                            onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                             class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                     </div>
                     <div>
@@ -993,6 +995,7 @@
                     <div>
                         <label for="nama_orang_tua" class="block font-semibold text-slate-700 mb-1.5">Nama Ortu / Wali <span class="text-rose-500">*</span></label>
                         <input type="text" id="nama_orang_tua" name="nama_orang_tua" value="{{ old('nama_orang_tua') }}" required placeholder="Masukkan nama lengkap orang tua/wali"
+                            onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                             class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                     </div>
 
@@ -1001,6 +1004,7 @@
                         <div>
                             <label for="email" class="block font-semibold text-slate-700 mb-1.5">Email <span class="text-rose-500">*</span></label>
                             <input type="email" id="email" name="email" value="{{ old('email') }}" required placeholder="email@example.com"
+                                oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                                 class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                         </div>
                         <div>
@@ -1315,6 +1319,7 @@
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap Siswa <span class="text-rose-500">*</span></label>
                             <input type="text" id="editNamaSiswa" name="nama_siswa" required
+                                onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                 class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                         </div>
 
@@ -1323,6 +1328,7 @@
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1.5">Tempat Lahir</label>
                                 <input type="text" id="editTempatLahir" name="tempat_lahir"
+                                    onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                     class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                             </div>
                             <div>
@@ -1361,12 +1367,14 @@
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1.5">Nama Orang Tua <span class="text-rose-500">*</span></label>
                                 <input type="text" id="editNamaOrtu" name="nama_orang_tua" required
+                                    onblur="this.value = this.value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.,-])([a-z\u00C0-\u024F])/g, (_, s, c) => s + c.toUpperCase())"
                                     class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block font-semibold text-slate-700 mb-1.5">Email Orang Tua <span class="text-rose-500">*</span></label>
                                     <input type="email" id="editEmailOrtu" name="email" required
+                                        oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
                                         class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
                                 </div>
                                 <div>
@@ -2485,11 +2493,11 @@
             if (format === 'sesi') {
                 if (radioSesi) radioSesi.checked = true;
                 if (titleEl) titleEl.textContent = 'Export Log Kehadiran Per Sesi Siswa';
-                if (infoText) infoText.innerHTML = 'Data akan diexport dalam format <strong>CSV (Excel compatible)</strong> memuat rincian absensi harian per sesi: Tanggal Kehadiran, ID Siswa, Nama Siswa, Kelas, Cabang, Status Kehadiran, dan Keterangan.';
+                if (infoText) infoText.innerHTML = 'Data akan diexport dalam format <strong>Excel (.xlsx)</strong> memuat rincian absensi harian per sesi: Tanggal Kehadiran, ID Siswa, Nama Siswa, Kelas, Cabang, Status Kehadiran, dan Keterangan.';
             } else {
                 if (radioRekap) radioRekap.checked = true;
                 if (titleEl) titleEl.textContent = 'Export Rekap Absensi Per Siswa';
-                if (infoText) infoText.innerHTML = 'Data akan diexport dalam format <strong>CSV (Excel compatible)</strong> memuat rangkuman per siswa: ID Siswa, Nama Siswa, Kelas, Cabang, Total Hadir, Total Izin, Total Sakit, dan Total Alfa.';
+                if (infoText) infoText.innerHTML = 'Data akan diexport dalam format <strong>Excel (.xlsx)</strong> memuat rangkuman per siswa: ID Siswa, Nama Siswa, Kelas, Cabang, Total Hadir, Total Izin, Total Sakit, dan Total Alfa.';
             }
         }
 

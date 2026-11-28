@@ -228,8 +228,10 @@
                                             <span class="px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-full text-xs font-bold border border-emerald-200">Hadir</span>
                                         @elseif($row->status_kehadiran === 'izin')
                                             <span class="px-2.5 py-1 bg-amber-50 text-amber-600 rounded-full text-xs font-bold border border-amber-200">Izin</span>
+                                        @elseif($row->status_kehadiran === 'sakit')
+                                            <span class="px-2.5 py-1 bg-orange-50 text-orange-600 rounded-full text-xs font-bold border border-orange-200">Sakit</span>
                                         @else
-                                            <span class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-full text-xs font-bold border border-rose-200">Sakit</span>
+                                            <span class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-full text-xs font-bold border border-rose-200">Tidak Hadir</span>
                                         @endif
                                     </td>
                                     <td class="px-4 py-3.5 text-xs text-slate-500">

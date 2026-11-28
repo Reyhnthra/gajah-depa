@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use App\Services\AbsensiSyncService;
+use App\Support\TextFormat;
 use Carbon\Carbon;
 
 class ParentsController extends Controller
@@ -482,6 +484,10 @@ class ParentsController extends Controller
         $data = $this->getParentAndChildData();
         extract($data);
 
+        if (!empty($siswa->id_cabang)) {
+            AbsensiSyncService::syncExpiredSessions((int) $siswa->id_cabang);
+        }
+
         $bulan = sprintf('%02d', $request->input('bulan', date('m')));
         $tahun = $request->input('tahun', date('Y'));
 
@@ -838,21 +844,22 @@ class ParentsController extends Controller
         ];
         $namaBulan = $namaBulanList[$bulan] ?? 'Oktober';
 
-        // Hitung persentase progres penilaian per bulan yang dipilih
-        $penilaianBulanIniRecords = DB::table('pencapaian_siswa')
-            ->where('id_siswa', $siswa->id)
-            ->where(function ($q) use ($tahun, $bulan) {
-                $q->where(function ($q2) use ($tahun, $bulan) {
-                    $q2->whereYear('tanggal_catat', $tahun)
-                       ->whereMonth('tanggal_catat', $bulan);
-                })->orWhere(function ($q2) use ($tahun, $bulan) {
-                    $q2->whereNull('tanggal_catat')
-                       ->whereYear('created_at', $tahun)
-                       ->whereMonth('created_at', $bulan);
-                });
-            })
-            ->orderBy('tanggal_catat', 'asc')
+        // Ambil seluruh data penilaian anak (digunakan untuk Best Time & Progres Gaya akumulatif sepanjang waktu)
+        $allPenilaianRaw = DB::table('pencapaian_siswa')
+            ->leftJoin('pelatih', 'pencapaian_siswa.id_pelatih', '=', 'pelatih.id')
+            ->leftJoin('users as user_pelatih', 'pelatih.id_user', '=', 'user_pelatih.id')
+            ->select('pencapaian_siswa.*', 'user_pelatih.nama as nama_pelatih')
+            ->where('pencapaian_siswa.id_siswa', $siswa->id)
+            ->orderBy('pencapaian_siswa.tanggal_catat', 'desc')
             ->get();
+
+        // Filter data penilaian khusus bulan & tahun terpilih (untuk 3 summary card dan Riwayat Penilaian)
+        $penilaianBulanIniRecords = $allPenilaianRaw->filter(function ($item) use ($tahun, $bulan) {
+            $tgl = $item->tanggal_catat ?? $item->created_at;
+            if (empty($tgl)) return false;
+            $c = Carbon::parse($tgl);
+            return $c->format('Y') === (string) $tahun && $c->format('m') === (string) $bulan;
+        })->values();
 
         $totalPenilaianBulanIni = $penilaianBulanIniRecords->count();
         if ($totalPenilaianBulanIni > 0) {
@@ -865,19 +872,11 @@ class ParentsController extends Controller
             $progresNilaiPersen = 0;
         }
 
-        // Fetch all ratings/achievements recorded for this child
-        $penilaianListRaw = DB::table('pencapaian_siswa')
-            ->leftJoin('pelatih', 'pencapaian_siswa.id_pelatih', '=', 'pelatih.id')
-            ->leftJoin('users as user_pelatih', 'pelatih.id_user', '=', 'user_pelatih.id')
-            ->select('pencapaian_siswa.*', 'user_pelatih.nama as nama_pelatih')
-            ->where('pencapaian_siswa.id_siswa', $siswa->id)
-            ->orderBy('pencapaian_siswa.tanggal_catat', 'desc')
-            ->get();
-
+        // Riwayat penilaian sesuai filter bulan & tahun terpilih
         $penilaianList = [];
-        if ($penilaianListRaw->count() > 0) {
-            $sesiNum = $penilaianListRaw->count();
-            foreach ($penilaianListRaw as $item) {
+        if ($penilaianBulanIniRecords->count() > 0) {
+            $sesiNum = $penilaianBulanIniRecords->count();
+            foreach ($penilaianBulanIniRecords as $item) {
                 $avg = round(($item->teknik + $item->kecepatan + $item->ketahanan) / 3, 1);
                 $penilaianList[] = (object)[
                     'sesi'          => 'Sesi ' . $sesiNum--,
@@ -915,7 +914,7 @@ class ParentsController extends Controller
             return null;
         };
 
-        // Daftar 4 Gaya Renang Utama (selalu ditampilkan meskipun belum ada penilaian)
+        // Daftar 4 Gaya Renang Utama (selalu ditampilkan, diakumulasi dari seluruh data sebelumnya)
         $daftarEmpatGaya = [
             'Gaya Bebas'     => 'bebas',
             'Gaya Dada'      => 'dada',
@@ -923,8 +922,8 @@ class ParentsController extends Controller
             'Gaya Kupu-kupu' => 'kupu',
         ];
 
-        $progresGayaList = collect($daftarEmpatGaya)->map(function ($keyword, $namaGaya) use ($penilaianList, $parseWaktuToMs) {
-            $items = collect($penilaianList)->filter(function ($item) use ($keyword) {
+        $progresGayaList = collect($daftarEmpatGaya)->map(function ($keyword, $namaGaya) use ($allPenilaianRaw, $parseWaktuToMs) {
+            $items = $allPenilaianRaw->filter(function ($item) use ($keyword) {
                 $kat = strtolower(trim($item->gaya_renang ?? ''));
                 return str_contains($kat, $keyword);
             })->values();
@@ -959,21 +958,16 @@ class ParentsController extends Controller
             ];
         })->values();
 
-        $totalPenilaian = count($penilaianList);
-        $totalSum = array_reduce($penilaianList, function($carry, $item) {
-            return $carry + floatval($item->rata_rata);
-        }, 0);
-        $rataRataNilai = $totalPenilaian > 0 ? number_format($totalSum / $totalPenilaian, 1) : '0';
+        // Nilai summary cards mengikuti bulan & tahun terpilih
+        $totalPenilaian = $totalPenilaianBulanIni;
+        $rataRataNilai  = $totalPenilaianBulanIni > 0 ? number_format($avgScoreBulanIni, 1) : '0';
 
         $dbYearsPencapaian = DB::table('pencapaian_siswa')
             ->where('id_siswa', $siswa->id)
             ->whereNotNull('tanggal_catat')
             ->selectRaw('DISTINCT YEAR(tanggal_catat) as yr')
             ->pluck('yr')->map(fn($y) => (string)$y)->toArray();
-        $listTahun = array_values(array_unique($dbYearsPencapaian));
-        if (empty($listTahun)) {
-            $listTahun = [(string)date('Y')];
-        }
+        $listTahun = array_values(array_unique(array_merge([(string)date('Y')], $dbYearsPencapaian)));
         rsort($listTahun);
 
         return view('parents.penilaian_anak', compact(
@@ -1003,6 +997,10 @@ class ParentsController extends Controller
     {
         $data = $this->getParentAndChildData();
         extract($data);
+
+        if (!empty($siswa->id_cabang)) {
+            AbsensiSyncService::syncExpiredSessions((int) $siswa->id_cabang);
+        }
 
         $bulan = sprintf('%02d', (int) $request->input('bulan', date('m')));
         $tahun = (string) $request->input('tahun', date('Y'));
@@ -1107,7 +1105,7 @@ class ParentsController extends Controller
             $coachesQuery->select('pelatih.id', 'users.nama', 'users.foto');
         }
 
-        $coaches = $coachesQuery->orderBy('pelatih.id', 'asc')->get();
+        $coaches = $coachesQuery->orderBy('nama', 'asc')->get();
 
         // Fetch cabang info
         $cabang = DB::table('cabang')->where('id', $siswa->id_cabang ?? 1)->first();
@@ -1306,6 +1304,11 @@ class ParentsController extends Controller
     public function updatePengaturan(Request $request)
     {
         $user = Auth::user();
+
+        $request->merge([
+            'nama'  => TextFormat::nama($request->nama),
+            'email' => TextFormat::email($request->email),
+        ]);
 
         $request->validate([
             'nama'      => 'required|string|max:255',

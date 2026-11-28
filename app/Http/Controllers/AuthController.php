@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\TextFormat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -234,6 +235,8 @@ class AuthController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required'],
         ]);
+
+        $credentials['email'] = TextFormat::email($credentials['email']);
 
         // Cek jika akun orang tua tidak memiliki data anak (atau data anak telah dihapus admin)
         $userCheck = User::where('email', $credentials['email'])->first();

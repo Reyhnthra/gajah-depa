@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use App\Models\Cabang;
 use App\Mail\PendaftarBaruAdminMail;
+use App\Support\TextFormat;
 
 class LandingPageController extends Controller
 {
@@ -37,7 +38,7 @@ class LandingPageController extends Controller
             'Resti Tisnasari, M.Pd',
             'Fajar Adhi Nugraha, S.Pd',
             'Ranjellia Julian Pratiwi',
-            'AHMAD SYUKUR, M.Pd',
+            'Ahmad Syukur, M.Pd',
             'Ramlan Mubarok, S.Pd',
             'Rizki Sugiharti, S.Pd',
         ];
@@ -138,10 +139,11 @@ class LandingPageController extends Controller
                 ?? 1;
         }
 
-        // Format nama dan tempat lahir menjadi Title Case (Huruf besar di awal kata)
-        $namaSiswa = mb_convert_case(trim($request->nama_siswa), MB_CASE_TITLE, 'UTF-8');
-        $tempatLahir = $request->filled('tempat_lahir') ? mb_convert_case(trim($request->tempat_lahir), MB_CASE_TITLE, 'UTF-8') : null;
-        $namaOrtu = $request->filled('nama_orang_tua') ? mb_convert_case(trim($request->nama_orang_tua), MB_CASE_TITLE, 'UTF-8') : null;
+        // Format nama dan tempat lahir menjadi Title Case (kombinasi huruf besar dan kecil), dan email huruf kecil semua
+        $namaSiswa = TextFormat::nama($request->nama_siswa);
+        $tempatLahir = $request->filled('tempat_lahir') ? TextFormat::nama($request->tempat_lahir) : null;
+        $namaOrtu = $request->filled('nama_orang_tua') ? TextFormat::nama($request->nama_orang_tua) : null;
+        $emailPendaftar = TextFormat::email($request->email);
 
         // Insert data pendaftar baru ke tabel database
         DB::table('pendaftaran_baru')->insert([
@@ -153,7 +155,7 @@ class LandingPageController extends Controller
             'catatan_khusus'     => $request->catatan_khusus ?? null,
             'nama_orang_tua'     => $namaOrtu,
             'no_hp'              => $request->no_hp,
-            'email'              => $request->email,
+            'email'              => $emailPendaftar,
             'alamat'             => null,
             'foto_siswa'         => $foto_siswa,
             'id_kelas'           => $idKelas,

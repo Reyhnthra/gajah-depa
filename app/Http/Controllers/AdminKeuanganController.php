@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use App\Support\XlsxExporter;
 
 class AdminKeuanganController extends Controller
 {
@@ -241,62 +242,47 @@ class AdminKeuanganController extends Controller
 
         $data_transaksi = $query->orderBy('tanggal_transaksi', 'desc')->get();
 
-        $filename = 'laporan_keuangan_gajah_depa_' . $labelRentang . '_' . date('His') . '.csv';
+        $filename = 'laporan_keuangan_gajah_depa_' . $labelRentang . '_' . date('His') . '.xlsx';
 
         $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Pragma'              => 'no-cache',
-            'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires'             => '0',
+            'No',
+            'Tanggal Transaksi',
+            'Tipe Transaksi',
+            'Nominal (Rp)',
+            'Deskripsi / Keterangan',
         ];
 
-        $callback = function () use ($data_transaksi) {
-            $handle = fopen('php://output', 'w');
-            // Menulis UTF-8 BOM agar Excel menampilkan karakter dengan benar
-            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        $rows = [];
+        $no = 1;
+        $totalMasuk = 0;
+        $totalKeluar = 0;
 
-            // Header Kolom CSV Keuangan
-            fputcsv($handle, [
-                'No',
-                'Tanggal Transaksi',
-                'Tipe Transaksi',
-                'Nominal (Rp)',
-                'Deskripsi / Keterangan',
-            ]);
+        foreach ($data_transaksi as $row) {
+            $tipe = $row->jenis_transaksi === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran';
+            $tgl  = date('d/m/Y', strtotime($row->tanggal_transaksi));
+            $nominal = (int) $row->nominal;
 
-            $no = 1;
-            $totalMasuk = 0;
-            $totalKeluar = 0;
-
-            foreach ($data_transaksi as $row) {
-                $tipe = $row->jenis_transaksi === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran';
-                $tgl  = date('d/m/Y', strtotime($row->tanggal_transaksi));
-
-                if ($row->jenis_transaksi === 'pemasukan') {
-                    $totalMasuk += $row->nominal;
-                } else {
-                    $totalKeluar += $row->nominal;
-                }
-
-                fputcsv($handle, [
-                    $no++,
-                    $tgl,
-                    $tipe,
-                    $row->nominal,
-                    $row->keterangan ?? '-',
-                ]);
+            if ($row->jenis_transaksi === 'pemasukan') {
+                $totalMasuk += $nominal;
+            } else {
+                $totalKeluar += $nominal;
             }
 
-            // Baris Rangkuman Total
-            fputcsv($handle, []);
-            fputcsv($handle, ['', '', 'Total Pemasukan', $totalMasuk, '']);
-            fputcsv($handle, ['', '', 'Total Pengeluaran', $totalKeluar, '']);
-            fputcsv($handle, ['', '', 'Saldo Bersih (Net Balance)', ($totalMasuk - $totalKeluar), '']);
+            $rows[] = [
+                $no++,
+                $tgl,
+                $tipe,
+                $nominal,
+                $row->keterangan ?? '-',
+            ];
+        }
 
-            fclose($handle);
-        };
+        $summaryRows = [
+            ['', '', 'Total Pemasukan', $totalMasuk, ''],
+            ['', '', 'Total Pengeluaran', $totalKeluar, ''],
+            ['', '', 'Saldo Bersih (Net Balance)', ($totalMasuk - $totalKeluar), ''],
+        ];
 
-        return response()->stream($callback, 200, $headers);
+        return XlsxExporter::download($filename, $headers, $rows, 'Laporan Keuangan', $summaryRows);
     }
 }
