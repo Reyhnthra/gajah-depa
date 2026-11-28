@@ -152,11 +152,16 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/pelatih/{id}/delete', function () {
         return redirect()->route('admin.pelatih.index');
     });
+    Route::post('/admin/pelatih/{id}/reset-password', [AdminPelatihController::class, 'resetPassword'])->name('admin.pelatih.reset_password');
 
     // Fitur Manajemen Siswa & Verifikasi Pendaftaran Baru (Admin)
     Route::get('/admin/siswa', [AdminSiswaController::class, 'index'])->name('admin.siswa.index');
     Route::get('/admin/siswa/export', [AdminSiswaController::class, 'export'])->name('admin.siswa.export');
     Route::get('/admin/siswa/absensi/export', [AdminSiswaController::class, 'exportAbsensi'])->name('admin.siswa.absensi.export');
+    Route::post('/admin/siswa/absensi/sesi/delete', [AdminSiswaController::class, 'deleteAbsensiSesi'])->name('admin.siswa.absensi.sesi.delete');
+    Route::post('/admin/siswa/absensi/{id}/delete', [AdminSiswaController::class, 'deleteAbsensi'])->name('admin.siswa.absensi.delete');
+    Route::post('/admin/siswa/penilaian/{id}/delete', [AdminSiswaController::class, 'deletePenilaian'])->name('admin.siswa.penilaian.delete');
+    Route::post('/admin/siswa/{id}/parent/reset-password', [AdminSiswaController::class, 'resetParentPassword'])->name('admin.siswa.parent.reset_password');
     Route::post('/admin/siswa', [AdminSiswaController::class, 'store'])->name('admin.siswa.store');
     Route::post('/admin/siswa/{id}/update', [AdminSiswaController::class, 'update'])->name('admin.siswa.update');
     Route::get('/admin/siswa/{id}/update', function () {

@@ -972,4 +972,38 @@ class AdminPelatihController extends Controller
 
         return redirect()->back()->with('sukses', 'Data pelatih ' . $namaPelatih . ' berhasil dihapus dari cabang ini.');
     }
+
+    public function resetPassword($id)
+    {
+        $adminCabang = Auth::user()->id_cabang ?? null;
+
+        $pelatih = DB::table('pelatih')
+            ->join('users', 'pelatih.id_user', '=', 'users.id')
+            ->where('pelatih.id', $id)
+            ->select('pelatih.id', 'pelatih.id_user', 'users.nama', 'users.email')
+            ->first();
+
+        if (!$pelatih) {
+            return redirect()->route('admin.pelatih.index')->with('error', 'Data pelatih tidak ditemukan.');
+        }
+
+        if ($adminCabang) {
+            $diCabangIni = DB::table('cabang_pelatih')
+                ->where('id_pelatih', $id)
+                ->where('id_cabang', $adminCabang)
+                ->exists();
+            if (!$diCabangIni) {
+                abort(403, 'Akses ditolak: Pelatih tidak terdaftar di cabang Anda.');
+            }
+        }
+
+        DB::table('users')->where('id', $pelatih->id_user)->update([
+            'password' => null,
+            'password_set' => false,
+            'remember_token' => null,
+            'updated_at' => now(),
+        ]);
+
+        return redirect()->back()->with('sukses', 'Kata sandi akun pelatih ' . $pelatih->nama . ' (' . $pelatih->email . ') berhasil direset. Pelatih dapat membuat kata sandi baru melalui halaman buat akun.');
+    }
 }

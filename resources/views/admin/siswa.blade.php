@@ -126,6 +126,13 @@
             </div>
         @endif
 
+        @if(session('error'))
+            <div class="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-800 flex items-center gap-3 shadow-sm">
+                <i class="fa-solid fa-circle-exclamation text-rose-500 text-lg"></i>
+                <span class="font-medium">{{ session('error') }}</span>
+            </div>
+        @endif
+
         @if($errors->any())
             <div class="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 shadow-sm">
                 <div class="flex items-center gap-2 font-bold mb-1">
@@ -311,10 +318,11 @@
                                     'nama_cabang'             => $siswa->nama_cabang ?? 'Kemang',
                                     'foto'                    => ($siswa->foto && file_exists(public_path($siswa->foto))) ? asset($siswa->foto) : null,
                                     'orang_tua'               => [
-                                        'nama'   => $siswa->nama_orang_tua ?? '-',
-                                        'email'  => $siswa->email_orang_tua ?? '-',
-                                        'no_hp'  => $siswa->no_hp_orang_tua ?? '-',
-                                        'alamat' => $siswa->alamat_orang_tua ?? '-',
+                                        'nama'         => $siswa->nama_orang_tua ?? '-',
+                                        'email'        => $siswa->email_orang_tua ?? '-',
+                                        'no_hp'        => $siswa->no_hp_orang_tua ?? '-',
+                                        'alamat'       => $siswa->alamat_orang_tua ?? '-',
+                                        'password_set' => (bool) ($siswa->parent_password_set ?? false),
                                     ],
                                     'absensi'                 => [
                                         'hadir'   => $jmlHadir,
@@ -324,12 +332,14 @@
                                         'total'   => $totalSesi,
                                         'persen'  => $persenHadir,
                                         'riwayat' => $riwayatAbsensi->map(fn($a) => [
+                                            'id'         => $a->id,
                                             'tanggal'    => $a->tanggal_kehadiran,
                                             'status'     => $a->status_kehadiran,
                                             'keterangan' => $a->keterangan ?? '-',
                                         ])->values(),
                                     ],
                                     'pencapaian'              => $riwayatPencapaian->map(fn($p) => [
+                                        'id'            => $p->id,
                                         'gaya_renang'   => $p->gaya_renang,
                                         'catatan_waktu' => $p->catatan_waktu ?? '-',
                                         'teknik'        => (int)$p->teknik,
@@ -553,6 +563,7 @@
                                     $hariIndo = ['Sunday'=>'Minggu','Monday'=>'Senin','Tuesday'=>'Selasa','Wednesday'=>'Rabu','Thursday'=>'Kamis','Friday'=>'Jumat','Saturday'=>'Sabtu'];
                                     $hariNama = $hariIndo[date('l', strtotime($sesi['tanggal']))] ?? date('l', strtotime($sesi['tanggal']));
                                     $sesiJson = json_encode($sesi['detail']->map(fn($d) => [
+                                        'id'           => $d->id_absensi,
                                         'nama'         => $d->nama_siswa,
                                         'status'       => $d->status_kehadiran,
                                         'keterangan'   => $d->keterangan ?? '-',
@@ -596,12 +607,26 @@
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-4 text-center">
-                                        <button type="button"
-                                            onclick="openDetailSesi('{{ $tanggalFmt }}', '{{ $hariNama }}', {{ $sesi['total'] }}, {{ $sesi['hadir'] }}, {{ $sesi['izin'] }}, {{ $sesi['sakit'] }}, {{ $sesi['tidak_hadir'] }}, {{ $pctHadir }}, {{ $sesiJson }}, '{{ $sesi['tanggal'] }}', '{{ addslashes($sesi['nama_kelas'] ?? 'Kelas Renang') }}')"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#00a5ec]/10 hover:bg-[#00a5ec]/20 text-[#00a5ec] rounded-lg text-[11px] font-semibold transition">
-                                            <i class="fa-solid fa-eye text-[10px]"></i>
-                                            Lihat
-                                        </button>
+                                        <div class="inline-flex items-center justify-center gap-1.5">
+                                            <button type="button"
+                                                onclick="openDetailSesi('{{ $tanggalFmt }}', '{{ $hariNama }}', {{ $sesi['total'] }}, {{ $sesi['hadir'] }}, {{ $sesi['izin'] }}, {{ $sesi['sakit'] }}, {{ $sesi['tidak_hadir'] }}, {{ $pctHadir }}, {{ $sesiJson }}, '{{ $sesi['tanggal'] }}', '{{ addslashes($sesi['nama_kelas'] ?? 'Kelas Renang') }}', '{{ $sesi['id_kelas'] ?? '' }}')"
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#00a5ec]/10 hover:bg-[#00a5ec]/20 text-[#00a5ec] rounded-lg text-[11px] font-semibold transition">
+                                                <i class="fa-solid fa-eye text-[10px]"></i>
+                                                Lihat
+                                            </button>
+                                            <form method="POST" action="{{ route('admin.siswa.absensi.sesi.delete') }}"
+                                                data-confirm-title="Hapus Sesi Absensi?"
+                                                data-confirm="Apakah Anda yakin ingin menghapus seluruh {{ $sesi['total'] }} catatan absensi untuk sesi {{ addslashes($sesi['nama_kelas'] ?? 'Kelas Renang') }} tanggal {{ $tanggalFmt }}?"
+                                                class="inline-block">
+                                                @csrf
+                                                <input type="hidden" name="tanggal" value="{{ $sesi['tanggal'] }}">
+                                                <input type="hidden" name="id_kelas" value="{{ $sesi['id_kelas'] ?? '' }}">
+                                                <button type="submit" title="Hapus Seluruh Absensi Sesi Ini"
+                                                    class="inline-flex items-center justify-center w-8 h-8 bg-rose-50 hover:bg-rose-100 text-rose-500 border border-rose-200 rounded-lg text-[11px] transition cursor-pointer">
+                                                    <i class="fa-solid fa-trash-can text-[11px]"></i>
+                                                </button>
+                                            </form>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -630,10 +655,22 @@
                             <i class="fa-solid fa-download text-xs text-[#00a5ec]"></i>
                             <span>Export Sesi</span>
                         </button>
+                        <button type="button" onclick="hapusSesiIni()" title="Hapus Seluruh Absensi Sesi Ini" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                            <span>Hapus Sesi</span>
+                        </button>
                         <button type="button" onclick="closeModal('modalDetailSesi')" class="text-slate-400 hover:text-slate-600 text-lg p-1 rounded-lg hover:bg-slate-100 transition">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
                     </div>
+                    <form id="formDeleteAbsensiSesi" method="POST" action="{{ route('admin.siswa.absensi.sesi.delete') }}" class="hidden">
+                        @csrf
+                        <input type="hidden" name="tanggal" id="deleteSesiTanggal">
+                        <input type="hidden" name="id_kelas" id="deleteSesiIdKelas">
+                    </form>
+                    <form id="formDeleteAbsensiRecord" method="POST" class="hidden">@csrf</form>
+                    <form id="formDeletePenilaianRecord" method="POST" class="hidden">@csrf</form>
+                    <form id="formResetPasswordOrtu" method="POST" class="hidden">@csrf</form>
                 </div>
 
                 <!-- Modal KPI mini -->
@@ -693,6 +730,7 @@
                                 <th class="py-2.5 pr-4 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Kelas</th>
                                 <th class="py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Status</th>
                                 <th class="py-2.5 font-bold text-slate-500 uppercase tracking-wider text-[10px]">Keterangan</th>
+                                <th class="py-2.5 text-center font-bold text-slate-500 uppercase tracking-wider text-[10px]">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="sesiDetailBody" class="divide-y divide-slate-50">
@@ -1111,15 +1149,26 @@
 
                     <!-- Section: Data Orang Tua / Wali -->
                     <div class="pt-4 border-t border-slate-100">
-                        <div class="flex items-center justify-between mb-3">
-                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                                <i class="fa-solid fa-users text-sky-500"></i>
-                                <span>Data Orang Tua / Wali</span>
-                            </h4>
-                            <a id="dsWaDirectBtn" href="#" target="_blank" class="inline-flex items-center gap-1 px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition">
-                                <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
-                                <span>Chat WA Ortu</span>
-                            </a>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-users text-sky-500"></i>
+                                    <span>Data Orang Tua / Wali</span>
+                                </h4>
+                                <span id="dsOrtuPassBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold"></span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="dsBtnResetPassOrtu" onclick="konfirmasiResetPasswordOrtu()"
+                                    title="Reset kata sandi akun orang tua agar bisa membuat password baru"
+                                    class="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-semibold transition cursor-pointer">
+                                    <i class="fa-solid fa-key text-[11px]"></i>
+                                    <span>Reset Sandi</span>
+                                </button>
+                                <a id="dsWaDirectBtn" href="#" target="_blank" class="inline-flex items-center gap-1 px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition">
+                                    <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
+                                    <span>Chat WA Ortu</span>
+                                </a>
+                            </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                             <div class="p-3.5 bg-slate-50 rounded-xl">
@@ -1199,6 +1248,7 @@
                                         <th class="py-3 px-4">Tanggal</th>
                                         <th class="py-3 px-4">Status</th>
                                         <th class="py-3 px-4">Keterangan</th>
+                                        <th class="py-3 px-4 text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="dsAbsensiBody" class="divide-y divide-slate-100 text-slate-700">
@@ -1769,6 +1819,30 @@
                 waBtn.classList.add('hidden');
             }
 
+            _currentOrtuNama = (data.orang_tua && data.orang_tua.nama) ? data.orang_tua.nama : '-';
+            _currentOrtuEmail = (data.orang_tua && data.orang_tua.email) ? data.orang_tua.email : '-';
+            const passBadge = document.getElementById('dsOrtuPassBadge');
+            const btnResetOrtu = document.getElementById('dsBtnResetPassOrtu');
+            const hasOrtuEmail = _currentOrtuEmail && _currentOrtuEmail !== '-';
+            if (passBadge) {
+                if (!hasOrtuEmail) {
+                    passBadge.classList.add('hidden');
+                } else if (data.orang_tua && data.orang_tua.password_set) {
+                    passBadge.textContent = 'Sandi Aktif';
+                    passBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200';
+                } else {
+                    passBadge.textContent = 'Belum Atur Sandi';
+                    passBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-600 border border-amber-200';
+                }
+            }
+            if (btnResetOrtu) {
+                if (hasOrtuEmail) {
+                    btnResetOrtu.classList.remove('hidden');
+                } else {
+                    btnResetOrtu.classList.add('hidden');
+                }
+            }
+
             // 3. Tab Absensi
             const abs = data.absensi || {};
             _currentSiswaAbsensi = Array.isArray(abs.riwayat) ? abs.riwayat : [];
@@ -2014,7 +2088,7 @@
 
             absBody.innerHTML = '';
             if (filtered.length === 0) {
-                absBody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-400">${_currentSiswaAbsensi.length === 0 ? 'Belum ada riwayat absensi tercatat.' : 'Tidak ada riwayat absensi pada bulan/tahun yang dipilih.'}</td></tr>`;
+                absBody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">${_currentSiswaAbsensi.length === 0 ? 'Belum ada riwayat absensi tercatat.' : 'Tidak ada riwayat absensi pada bulan/tahun yang dipilih.'}</td></tr>`;
                 return;
             }
 
@@ -2035,6 +2109,12 @@
                     <td class="py-3 px-4 font-medium">${tgl}</td>
                     <td class="py-3 px-4">${badge}</td>
                     <td class="py-3 px-4 text-slate-500">${item.keterangan || '-'}</td>
+                    <td class="py-3 px-4 text-center">
+                        ${item.id ? `<button type="button" onclick="konfirmasiHapusAbsensiSiswa(${item.id})" title="Hapus Catatan Absensi Ini"
+                            class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 border border-rose-200 transition cursor-pointer">
+                            <i class="fa-solid fa-trash-can text-[10px]"></i>
+                        </button>` : '-'}
+                    </td>
                 </tr>`;
             });
         }
@@ -2109,9 +2189,15 @@
                                 </div>
                                 <p class="text-xs font-bold text-slate-700">Dicatat pada: ${p.tanggal_catat}</p>
                             </div>
-                            <div class="text-right shrink-0">
-                                <span class="text-[10px] text-slate-400 block">Rata-rata</span>
-                                <span class="text-lg font-extrabold text-[#00a5ec]">${avgSesi} <span class="text-[10px] font-normal text-slate-400">/5</span></span>
+                            <div class="flex items-start gap-2.5 shrink-0">
+                                <div class="text-right">
+                                    <span class="text-[10px] text-slate-400 block">Rata-rata</span>
+                                    <span class="text-lg font-extrabold text-[#00a5ec]">${avgSesi} <span class="text-[10px] font-normal text-slate-400">/5</span></span>
+                                </div>
+                                ${p.id ? `<button type="button" onclick="konfirmasiHapusPenilaianSiswa(${p.id})" title="Hapus Penilaian Ini"
+                                    class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 border border-rose-200 transition cursor-pointer mt-0.5">
+                                    <i class="fa-solid fa-trash-can text-[10px]"></i>
+                                </button>` : ''}
                             </div>
                         </div>
 
@@ -2373,10 +2459,18 @@
         // ---- Detail Sesi Latihan ----
         let _sesiDetailData = [];
         let _currentSesiRawDate = '';
+        let _currentSesiIdKelas = '';
+        let _currentSesiTanggalFmt = '';
+        let _currentSesiNamaKelas = '';
+        let _currentOrtuNama = '';
+        let _currentOrtuEmail = '';
 
-        function openDetailSesi(tanggal, hari, total, hadir, izin, sakit, alpha, pct, detail, rawDate, namaKelas) {
+        function openDetailSesi(tanggal, hari, total, hadir, izin, sakit, alpha, pct, detail, rawDate, namaKelas, idKelas) {
             _sesiDetailData = detail;
             _currentSesiRawDate = rawDate || '';
+            _currentSesiIdKelas = idKelas !== undefined && idKelas !== null ? String(idKelas) : '';
+            _currentSesiTanggalFmt = tanggal || '';
+            _currentSesiNamaKelas = namaKelas || '';
 
             // Isi header
             document.getElementById('sesiModalTitle').textContent = 'Sesi ' + (namaKelas ? namaKelas + ' · ' : '') + tanggal;
@@ -2434,8 +2528,92 @@
                     <td class="py-2.5 pr-4 text-slate-500 whitespace-nowrap">${d.kelas}</td>
                     <td class="py-2.5 whitespace-nowrap">${badge}</td>
                     <td class="py-2.5 text-slate-400 max-w-[140px] truncate">${d.keterangan}</td>
+                    <td class="py-2.5 text-center">
+                        ${d.id ? `<button type="button" onclick="konfirmasiHapusAbsensiSesiItem(${d.id})" title="Hapus Absensi Siswa Ini"
+                            class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 border border-rose-200 transition cursor-pointer">
+                            <i class="fa-solid fa-trash-can text-[10px]"></i>
+                        </button>` : '-'}
+                    </td>
                 </tr>`;
             }).join('');
+        }
+
+        function hapusSesiIni() {
+            if (!_currentSesiRawDate) return;
+            const form = document.getElementById('formDeleteAbsensiSesi');
+            const tglInput = document.getElementById('deleteSesiTanggal');
+            const kelasInput = document.getElementById('deleteSesiIdKelas');
+            if (!form || !tglInput || !kelasInput) return;
+
+            tglInput.value = _currentSesiRawDate;
+            kelasInput.value = _currentSesiIdKelas || '';
+            const kelasLabel = _currentSesiNamaKelas ? _currentSesiNamaKelas + ' ' : '';
+            const msg = 'Apakah Anda yakin ingin menghapus seluruh (' + _sesiDetailData.length + ') catatan absensi untuk sesi ' + kelasLabel + 'tanggal ' + (_currentSesiTanggalFmt || _currentSesiRawDate) + '?';
+            if (typeof openWebConfirmModal === 'function') {
+                openWebConfirmModal(form, msg, 'Hapus Sesi Absensi?');
+            }
+        }
+
+        function konfirmasiHapusAbsensiSesiItem(id) {
+            if (!id) return;
+            const item = _sesiDetailData.find(d => Number(d.id) === Number(id));
+            const form = document.getElementById('formDeleteAbsensiRecord');
+            if (!form) return;
+
+            form.action = '{{ url('/admin/siswa/absensi') }}/' + id + '/delete';
+            const nama = item ? item.nama : 'siswa ini';
+            const msg = 'Apakah Anda yakin ingin menghapus catatan absensi ' + nama + ' pada tanggal ' + (_currentSesiTanggalFmt || _currentSesiRawDate) + '?';
+            if (typeof openWebConfirmModal === 'function') {
+                openWebConfirmModal(form, msg, 'Hapus Absensi Siswa?');
+            }
+        }
+
+        function konfirmasiHapusAbsensiSiswa(id) {
+            if (!id) return;
+            const item = _currentSiswaAbsensi.find(a => Number(a.id) === Number(id));
+            const form = document.getElementById('formDeleteAbsensiRecord');
+            if (!form) return;
+
+            form.action = '{{ url('/admin/siswa/absensi') }}/' + id + '/delete';
+            let tglText = item && item.tanggal ? item.tanggal : '-';
+            if (item && item.tanggal) {
+                const d = new Date(item.tanggal);
+                if (!isNaN(d.getTime())) {
+                    tglText = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+                }
+            }
+            const msg = 'Apakah Anda yakin ingin menghapus catatan absensi ' + (_currentSiswaNama || 'siswa ini') + ' pada tanggal ' + tglText + '?';
+            if (typeof openWebConfirmModal === 'function') {
+                openWebConfirmModal(form, msg, 'Hapus Absensi Siswa?');
+            }
+        }
+
+        function konfirmasiHapusPenilaianSiswa(id) {
+            if (!id) return;
+            const item = _currentSiswaPencapaian.find(p => Number(p.id) === Number(id));
+            const form = document.getElementById('formDeletePenilaianRecord');
+            if (!form) return;
+
+            form.action = '{{ url('/admin/siswa/penilaian') }}/' + id + '/delete';
+            const gaya = item && item.gaya_renang ? item.gaya_renang : 'penilaian';
+            const tgl = item && item.tanggal_catat ? item.tanggal_catat : '-';
+            const msg = 'Apakah Anda yakin ingin menghapus penilaian ' + gaya + ' (' + tgl + ') untuk ' + (_currentSiswaNama || 'siswa ini') + '?';
+            if (typeof openWebConfirmModal === 'function') {
+                openWebConfirmModal(form, msg, 'Hapus Penilaian Siswa?');
+            }
+        }
+
+        function konfirmasiResetPasswordOrtu() {
+            if (!_currentSiswaId) return;
+            const form = document.getElementById('formResetPasswordOrtu');
+            if (!form) return;
+
+            form.action = '{{ url('/admin/siswa') }}/' + _currentSiswaId + '/parent/reset-password';
+            const labelEmail = (_currentOrtuEmail && _currentOrtuEmail !== '-') ? ' (' + _currentOrtuEmail + ')' : '';
+            const msg = 'Apakah Anda yakin ingin mereset kata sandi akun orang tua "' + (_currentOrtuNama || '-') + '"' + labelEmail + '? Orang tua dapat membuat kata sandi baru lagi melalui halaman buat akun.';
+            if (typeof openWebConfirmModal === 'function') {
+                openWebConfirmModal(form, msg, 'Reset Kata Sandi Orang Tua?');
+            }
         }
 
         function statusBadgeSesi(status) {

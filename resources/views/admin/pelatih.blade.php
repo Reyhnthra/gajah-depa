@@ -133,6 +133,13 @@
             </div>
         @endif
 
+        @if(session('error'))
+            <div class="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-800 flex items-center gap-3 shadow-sm">
+                <i class="fa-solid fa-circle-exclamation text-rose-500 text-lg"></i>
+                <span class="font-medium">{{ session('error') }}</span>
+            </div>
+        @endif
+
         @if($errors->any())
             <div class="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 shadow-sm">
                 <div class="flex items-center gap-2 font-bold mb-1">
@@ -763,6 +770,12 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="btnResetPassPelatih" onclick="konfirmasiResetPasswordPelatih()"
+                        title="Reset kata sandi akun pelatih agar pelatih dapat membuat sandi baru"
+                        class="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-amber-600 border border-amber-200 hover:bg-amber-50 rounded-xl transition">
+                        <i class="fa-solid fa-key text-[10px]"></i>
+                        <span>Reset Sandi</span>
+                    </button>
                     <button type="button" id="btnHapusPelatih" onclick="konfirmasiHapus()"
                         class="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-rose-500 border border-rose-200 hover:bg-rose-50 rounded-xl transition">
                         <i class="fa-solid fa-trash-can text-[10px]"></i>
@@ -771,6 +784,9 @@
                     <button type="button" onclick="closeModal('modalDetailPelatih')" class="text-slate-400 hover:text-slate-600 text-lg">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
+                    <form id="formResetPasswordPelatih" method="POST" class="hidden">
+                        @csrf
+                    </form>
                 </div>
             </div>
 
@@ -1293,6 +1309,7 @@
             _hapusNama = nama;
             _currentFotoUrl = fotoUrl || '';
             _currentInitials = initials || '';
+            _hapusEmail = email || '';
 
             // Populate header avatar
             const dpAvatar = document.getElementById('dpAvatar');
@@ -1415,9 +1432,22 @@
             openModal('modalDetailPelatih');
         }
 
-        // ---- Hapus Pelatih ----
-        let _hapusId   = null;
-        let _hapusNama = null;
+        // ---- Hapus & Reset Password Pelatih ----
+        let _hapusId    = null;
+        let _hapusNama  = null;
+        let _hapusEmail = null;
+
+        function konfirmasiResetPasswordPelatih() {
+            if (!_hapusId) return;
+            const form = document.getElementById('formResetPasswordPelatih');
+            if (!form) return;
+            form.action = '{{ url('/admin/pelatih') }}/' + _hapusId + '/reset-password';
+            const labelEmail = _hapusEmail ? ' (' + _hapusEmail + ')' : '';
+            const msg = 'Apakah Anda yakin ingin mereset kata sandi akun pelatih "' + (_hapusNama || '-') + '"' + labelEmail + '? Pelatih dapat membuat kata sandi baru lagi melalui halaman buat akun.';
+            if (typeof openWebConfirmModal === 'function') {
+                openWebConfirmModal(form, msg, 'Reset Kata Sandi Pelatih?');
+            }
+        }
 
         function konfirmasiHapus() {
             if (!_hapusId) return;

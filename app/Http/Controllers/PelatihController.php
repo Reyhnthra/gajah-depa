@@ -1316,6 +1316,10 @@ class PelatihController extends Controller
                 ->with('error', 'Data penilaian tidak ditemukan.');
         }
 
+        $siswa = DB::table('siswa')->where('id', $penilaian->id_siswa)->first();
+        $idKelas = $siswa->id_kelas ?? null;
+        $namaSiswa = $siswa->nama ?? 'Siswa';
+
         $data = $this->getPelatihAndCabang();
         $pelatihId = $data['pelatihId'];
 
@@ -1326,7 +1330,7 @@ class PelatihController extends Controller
                 ->where('pelatih.id', $penilaian->id_pelatih)
                 ->value('users.nama') ?? 'pelatih lain';
 
-            return redirect()->route('pelatih.siswa', ['tab' => 'penilaian_siswa', 'id_kelas' => $request->input('filter_kelas', $penilaian->id_kelas ?? null)])
+            return redirect()->route('pelatih.siswa', ['tab' => 'penilaian_siswa', 'id_kelas' => $request->input('filter_kelas', $idKelas)])
                 ->with('error', "Akses Ditolak: Penilaian ini dinilai oleh {$pembuat}. Anda tidak dapat menghapus penilaian dari pelatih lain.");
         }
 

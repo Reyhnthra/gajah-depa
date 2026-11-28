@@ -47,6 +47,7 @@ class AdminSiswaController extends Controller
                 'users.nama as nama_orang_tua',
                 'users.email as email_orang_tua',
                 'users.no_hp as no_hp_orang_tua',
+                'users.password_set as parent_password_set',
                 'parents.alamat as alamat_orang_tua'
             )
             ->orderBy('siswa.nama', 'asc');
@@ -79,14 +80,14 @@ class AdminSiswaController extends Controller
 
         // 2. Data Absensi per Siswa (untuk modal detail)
         $absensi_per_siswa = DB::table('absensi_siswa')
-            ->select('id_siswa', 'tanggal_kehadiran', 'status_kehadiran', 'keterangan')
+            ->select('id', 'id_siswa', 'tanggal_kehadiran', 'status_kehadiran', 'keterangan')
             ->orderBy('tanggal_kehadiran', 'desc')
             ->get()
             ->groupBy('id_siswa');
 
         // 3. Data Pencapaian / Penilaian per Siswa
         $pencapaian_per_siswa = DB::table('pencapaian_siswa')
-            ->select('id_siswa', 'gaya_renang', 'catatan_waktu', 'teknik', 'kecepatan', 'ketahanan', 'catatan', 'kejuaraan', 'tanggal_catat')
+            ->select('id', 'id_siswa', 'gaya_renang', 'catatan_waktu', 'teknik', 'kecepatan', 'ketahanan', 'catatan', 'kejuaraan', 'tanggal_catat')
             ->orderBy('tanggal_catat', 'desc')
             ->get()
             ->groupBy('id_siswa');
@@ -102,10 +103,12 @@ class AdminSiswaController extends Controller
             ->leftJoin('kelas', 'siswa.id_kelas', '=', 'kelas.id')
             ->leftJoin('cabang', 'siswa.id_cabang', '=', 'cabang.id')
             ->select(
+                'absensi_siswa.id as id_absensi',
                 'absensi_siswa.tanggal_kehadiran',
                 'absensi_siswa.id_siswa',
                 'absensi_siswa.status_kehadiran',
                 'absensi_siswa.keterangan',
+                'siswa.id_kelas',
                 'siswa.nama as nama_siswa',
                 'siswa.tingkat_kelas',
                 'kelas.nama as nama_kelas',
@@ -253,6 +256,7 @@ class AdminSiswaController extends Controller
                 'users.nama as nama_orang_tua',
                 'users.email as email_orang_tua',
                 'users.no_hp as no_hp_orang_tua',
+                'users.password_set as parent_password_set',
                 'parents.alamat as alamat_orang_tua'
             );
 
@@ -1042,5 +1046,113 @@ class AdminSiswaController extends Controller
         });
 
         return redirect()->route('admin.siswa.index')->with('sukses', 'Data siswa ' . $namaSiswa . ' beserta akun orang tua terkait berhasil dihapus dari sistem.');
+    }
+
+    public function deleteAbsensiSesi(Request $request)
+    {
+        $request->validate([
+            'tanggal' => 'required|date',
+            'id_kelas' => 'nullable|integer',
+        ]);
+
+        $adminCabang = Auth::user()->id_cabang ?? null;
+        $query = DB::table('absensi_siswa')
+            ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
+            ->where('absensi_siswa.tanggal_kehadiran', $request->tanggal);
+
+        if ($adminCabang) {
+            $query->where('siswa.id_cabang', $adminCabang);
+        }
+
+        if ($request->filled('id_kelas')) {
+            $query->where('siswa.id_kelas', $request->id_kelas);
+        } else {
+            $query->whereNull('siswa.id_kelas');
+        }
+
+        $ids = $query->pluck('absensi_siswa.id');
+        if ($ids->isEmpty()) {
+            return redirect()->back()->with('error', 'Data absensi sesi tidak ditemukan.');
+        }
+
+        $deleted = DB::table('absensi_siswa')->whereIn('id', $ids)->delete();
+
+        return redirect()->back()->with('sukses', 'Sesi absensi tanggal ' . date('d M Y', strtotime($request->tanggal)) . ' (' . $deleted . ' catatan) berhasil dihapus.');
+    }
+
+    public function deleteAbsensi($id)
+    {
+        $adminCabang = Auth::user()->id_cabang ?? null;
+        $record = DB::table('absensi_siswa')
+            ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
+            ->where('absensi_siswa.id', $id)
+            ->select('absensi_siswa.id', 'absensi_siswa.tanggal_kehadiran', 'siswa.nama as nama_siswa', 'siswa.id_cabang')
+            ->first();
+
+        if (!$record) {
+            return redirect()->back()->with('error', 'Data absensi siswa tidak ditemukan.');
+        }
+
+        if ($adminCabang && (int) $record->id_cabang !== (int) $adminCabang) {
+            abort(403, 'Akses ditolak: Data siswa bukan dari cabang Anda.');
+        }
+
+        DB::table('absensi_siswa')->where('id', $id)->delete();
+
+        return redirect()->back()->with('sukses', 'Catatan absensi ' . $record->nama_siswa . ' (' . date('d M Y', strtotime($record->tanggal_kehadiran)) . ') berhasil dihapus.');
+    }
+
+    public function deletePenilaian($id)
+    {
+        $adminCabang = Auth::user()->id_cabang ?? null;
+        $record = DB::table('pencapaian_siswa')
+            ->join('siswa', 'pencapaian_siswa.id_siswa', '=', 'siswa.id')
+            ->where('pencapaian_siswa.id', $id)
+            ->select('pencapaian_siswa.id', 'pencapaian_siswa.gaya_renang', 'pencapaian_siswa.tanggal_catat', 'siswa.nama as nama_siswa', 'siswa.id_cabang')
+            ->first();
+
+        if (!$record) {
+            return redirect()->back()->with('error', 'Data penilaian siswa tidak ditemukan.');
+        }
+
+        if ($adminCabang && (int) $record->id_cabang !== (int) $adminCabang) {
+            abort(403, 'Akses ditolak: Data siswa bukan dari cabang Anda.');
+        }
+
+        DB::table('pencapaian_siswa')->where('id', $id)->delete();
+
+        return redirect()->back()->with('sukses', 'Penilaian ' . ($record->gaya_renang ?? '') . ' untuk ' . $record->nama_siswa . ' berhasil dihapus.');
+    }
+
+    public function resetParentPassword($id)
+    {
+        $adminCabang = Auth::user()->id_cabang ?? null;
+        $siswa = DB::table('siswa')
+            ->leftJoin('parents', 'siswa.id_parents', '=', 'parents.id')
+            ->leftJoin('users', 'parents.id_user', '=', 'users.id')
+            ->where('siswa.id', $id)
+            ->select('siswa.id', 'siswa.nama as nama_siswa', 'siswa.id_cabang', 'users.id as user_id', 'users.nama as nama_ortu', 'users.email as email_ortu')
+            ->first();
+
+        if (!$siswa) {
+            return redirect()->back()->with('error', 'Data siswa tidak ditemukan.');
+        }
+
+        if ($adminCabang && (int) $siswa->id_cabang !== (int) $adminCabang) {
+            abort(403, 'Akses ditolak: Data siswa bukan dari cabang Anda.');
+        }
+
+        if (!$siswa->user_id) {
+            return redirect()->back()->with('error', 'Akun orang tua untuk siswa ' . $siswa->nama_siswa . ' tidak ditemukan.');
+        }
+
+        DB::table('users')->where('id', $siswa->user_id)->update([
+            'password' => null,
+            'password_set' => false,
+            'remember_token' => null,
+            'updated_at' => now(),
+        ]);
+
+        return redirect()->back()->with('sukses', 'Kata sandi akun orang tua (' . ($siswa->email_ortu ?? $siswa->nama_ortu) . ') berhasil direset. Orang tua dapat membuat kata sandi baru melalui halaman buat akun.');
     }
 }
