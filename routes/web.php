@@ -78,12 +78,22 @@ Route::middleware(['auth', 'admin'])->group(function () {
             });
         }
 
-        // Cek tanggal pemilihan (dibuka mulai tanggal 25 pada bulan target dan tetap terbuka sampai ditetapkan, tanpa batas akhir bulan)
+        // Cek jadwal pemilihan: periode (tahun, bulan) dibuka mulai tgl 25 bulan sebelumnya s/d tgl 24 bulan tersebut
+        // (karena tgl 25 bulan tersebut sudah masuk jadwal penetapan untuk bulan berikutnya)
         $targetTahun = (int) $request->tahun;
         $targetBulan = (int) $request->bulan;
-        $bukaMulai = \Carbon\Carbon::create($targetTahun, $targetBulan, 25, 0, 0, 0, 'Asia/Jakarta');
-        if (\Carbon\Carbon::now('Asia/Jakarta')->lt($bukaMulai)) {
-            return redirect()->back()->with('error', 'Penetapan Best Member untuk periode tersebut baru dibuka mulai tanggal 25 bulan bersangkutan.');
+        $nowWib = \Carbon\Carbon::now('Asia/Jakarta');
+        $bukaMulai = \Carbon\Carbon::create($targetTahun, $targetBulan, 1, 0, 0, 0, 'Asia/Jakarta')
+            ->subMonthNoOverflow()
+            ->day(25)
+            ->startOfDay();
+        $batasAkhir = \Carbon\Carbon::create($targetTahun, $targetBulan, 24, 23, 59, 59, 'Asia/Jakarta');
+
+        if ($nowWib->lt($bukaMulai)) {
+            return redirect()->back()->with('error', 'Penetapan Best Member periode tersebut baru dibuka mulai ' . $bukaMulai->format('d/m/Y') . ' s/d ' . $batasAkhir->format('d/m/Y') . '.');
+        }
+        if ($nowWib->gt($batasAkhir)) {
+            return redirect()->back()->with('error', 'Batas penetapan Best Member periode tersebut telah berakhir pada ' . $batasAkhir->format('d/m/Y') . ' (mulai tgl 25 sudah masuk periode bulan berikutnya).');
         }
 
         // Cek apakah Best Member bulan ini sudah pernah ditetapkan

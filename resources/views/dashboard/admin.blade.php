@@ -212,6 +212,8 @@
             $saldoKas = $totalMasuk - $totalKeluar;
 
             // Hitung Best Member of the Month
+            // Aturan siklus: periode bulan M dibuka mulai tgl 25 bulan (M-1) s/d tgl 24 bulan M
+            // (karena mulai tgl 25 bulan M sudah masuk jadwal penetapan untuk bulan M+1).
             $nowWib = \Carbon\Carbon::now('Asia/Jakarta');
             $bmBulanParam = request()->query('bm_bulan');
             $bmTahunParam = request()->query('bm_tahun');
@@ -220,23 +222,11 @@
                 $tahunIni = (int) $bmTahunParam;
                 $bulanIni = max(1, min(12, (int) $bmBulanParam));
             } else {
-                $tahunIni = (int) $nowWib->year;
-                $bulanIni = (int) $nowWib->month;
-
-                // Jika belum masuk tgl 25 bulan berjalan dan Best Member bulan lalu belum ditetapkan,
-                // otomatis arahkan ke bulan lalu karena penetapan terbuka mulai tgl 25 hingga ditetapkan (tanpa batas akhir bulan).
-                if ($nowWib->day < 25 && \Illuminate\Support\Facades\Schema::hasTable('best_swimmer')) {
-                    $prevPeriod = $nowWib->copy()->subMonthNoOverflow();
-                    $prevSudahDitetapkan = \Illuminate\Support\Facades\DB::table('best_swimmer')
-                        ->where('id_cabang', $adminCabang ?: 1)
-                        ->where('tahun', (int) $prevPeriod->year)
-                        ->where('bulan', (int) $prevPeriod->month)
-                        ->exists();
-                    if (!$prevSudahDitetapkan) {
-                        $tahunIni = (int) $prevPeriod->year;
-                        $bulanIni = (int) $prevPeriod->month;
-                    }
-                }
+                $defaultPeriodeBm = $nowWib->day >= 25
+                    ? $nowWib->copy()->addMonthNoOverflow()
+                    : $nowWib->copy();
+                $tahunIni = (int) $defaultPeriodeBm->year;
+                $bulanIni = (int) $defaultPeriodeBm->month;
             }
 
             $listNamaBulan = [
@@ -431,8 +421,15 @@
                 $isLocked = false;
             }
 
-            $bukaMulaiBm = \Carbon\Carbon::create($tahunIni, $bulanIni, 25, 0, 0, 0, 'Asia/Jakarta');
-            $isBukaPemilihan = $nowWib->greaterThanOrEqualTo($bukaMulaiBm);
+            $bukaMulaiBm = \Carbon\Carbon::create($tahunIni, $bulanIni, 1, 0, 0, 0, 'Asia/Jakarta')
+                ->subMonthNoOverflow()
+                ->day(25)
+                ->startOfDay();
+            $batasAkhirBm = \Carbon\Carbon::create($tahunIni, $bulanIni, 24, 23, 59, 59, 'Asia/Jakarta');
+            $namaBulanBukaBm = $listNamaBulan[$bukaMulaiBm->format('m')] ?? '';
+            $isBelumBukaBm = $nowWib->lt($bukaMulaiBm);
+            $isSudahTutupBm = $nowWib->gt($batasAkhirBm);
+            $isBukaPemilihan = !$isBelumBukaBm && !$isSudahTutupBm;
             $canClickCard = true; // Admin selalu dapat mengklik kartu untuk melihat detail kandidat atau membatalkan penetapan
         @endphp
 
@@ -522,8 +519,8 @@
                                     <i class="fa-solid fa-hand-pointer text-[9px] animate-bounce"></i> Ketuk untuk pilih
                                 </span>
                             @else
-                                <span class="text-[10px] text-slate-400 font-semibold flex items-center gap-1 mt-0.5" title="Penetapan Best Member dibuka mulai tanggal 25 {{ $namaBulanIni }}">
-                                    <i class="fa-solid fa-clock text-[9px]"></i> Dibuka tgl 25 {{ $namaBulanIni }}
+                                <span class="text-[10px] text-slate-400 font-semibold flex items-center gap-1 mt-0.5" title="Jadwal penetapan: 25 {{ $namaBulanBukaBm }} {{ $bukaMulaiBm->year }} s/d 24 {{ $namaBulanIni }} {{ $tahunIni }}">
+                                    <i class="fa-solid fa-clock text-[9px]"></i> {{ $isSudahTutupBm ? 'Ditutup (maks tgl 24)' : 'Dibuka 25 ' . $namaBulanBukaBm }}
                                 </span>
                             @endif
                         @else
@@ -1213,7 +1210,10 @@
                             @endforeach
                         </select>
                         <select name="bm_tahun" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-[#008cc9] cursor-pointer">
-                            @for($yOpt = (int) $nowWib->year; $yOpt >= max(2025, (int) $nowWib->year - 2); $yOpt--)
+                            @php
+                                $maxTahunBm = max((int) $nowWib->copy()->addMonthNoOverflow()->year, (int) $tahunIni);
+                            @endphp
+                            @for($yOpt = $maxTahunBm; $yOpt >= max(2025, (int) $nowWib->year - 2); $yOpt--)
                                 <option value="{{ $yOpt }}" {{ (int) $tahunIni === $yOpt ? 'selected' : '' }}>{{ $yOpt }}</option>
                             @endfor
                         </select>
@@ -1239,20 +1239,28 @@
                             </button>
                         </form>
                     </div>
-                @elseif(!$isBukaPemilihan)
+                @elseif($isBelumBukaBm)
                     <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs text-amber-900">
                         <i class="fa-solid fa-clock text-amber-600 mt-0.5 text-sm shrink-0"></i>
                         <div>
                             <span class="font-bold text-amber-900">Belum Memasuki Jadwal Penetapan:</span>
-                            Penetapan Best Member untuk <span class="font-bold">{{ $namaBulanIni }} {{ $tahunIni }}</span> dibuka mulai <span class="font-bold">tanggal 25 {{ $namaBulanIni }} {{ $tahunIni }}</span> dan tetap terbuka sampai ditetapkan (tanpa batas akhir bulan).
+                            Penetapan Best Member untuk <span class="font-bold">{{ $namaBulanIni }} {{ $tahunIni }}</span> dibuka mulai <span class="font-bold">25 {{ $namaBulanBukaBm }} {{ $bukaMulaiBm->year }}</span> sampai ditetapkan (maks. <span class="font-bold">24 {{ $namaBulanIni }} {{ $tahunIni }}</span>).
+                        </div>
+                    </div>
+                @elseif($isSudahTutupBm)
+                    <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-200 flex items-start gap-3 text-xs text-slate-700">
+                        <i class="fa-solid fa-calendar-xmark text-slate-500 mt-0.5 text-sm shrink-0"></i>
+                        <div>
+                            <span class="font-bold text-slate-800">Jadwal Penetapan Berakhir:</span>
+                            Batas penetapan Best Member <span class="font-bold">{{ $namaBulanIni }} {{ $tahunIni }}</span> adalah <span class="font-bold">24 {{ $namaBulanIni }} {{ $tahunIni }}</span> (mulai tanggal 25 sudah masuk jadwal penetapan bulan berikutnya).
                         </div>
                     </div>
                 @else
                     <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-100 flex items-start gap-3 text-xs text-sky-900">
                         <i class="fa-solid fa-circle-info text-[#008cc9] mt-0.5 text-sm shrink-0"></i>
                         <div>
-                            <span class="font-bold text-[#008cc9]">Kriteria Perhitungan Rekomendasi:</span>
-                            Daftar Top 5 di bawah ini dihitung otomatis oleh sistem berdasarkan <span class="font-bold">Total Kehadiran</span> dan <span class="font-bold">Capaian Progres Renang</span> bulan {{ $namaBulanIni }} {{ $tahunIni }}. Penetapan dibuka mulai tanggal 25 dan tetap terbuka sampai ditetapkan.
+                            <span class="font-bold text-[#008cc9]">Jadwal Penetapan Terbuka:</span>
+                            Penetapan Best Member <span class="font-bold">{{ $namaBulanIni }} {{ $tahunIni }}</span> dibuka mulai <span class="font-bold">25 {{ $namaBulanBukaBm }} {{ $bukaMulaiBm->year }}</span> sampai ditetapkan (maks. <span class="font-bold">24 {{ $namaBulanIni }} {{ $tahunIni }}</span>). Rekomendasi Top 5 dihitung dari <span class="font-bold">Total Kehadiran</span> dan <span class="font-bold">Capaian Progres Renang</span>.
                         </div>
                     </div>
                 @endif
@@ -1351,7 +1359,7 @@
                                         </div>
                                     @elseif(!$isBukaPemilihan)
                                         <div class="w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed">
-                                            <i class="fa-solid fa-clock text-[10px]"></i> Dibuka tgl 25
+                                            <i class="fa-solid fa-clock text-[10px]"></i> {{ $isSudahTutupBm ? 'Ditutup' : 'Dibuka 25 ' . $namaBulanBukaBm }}
                                         </div>
                                     @else
                                         <form action="{{ route('admin.best_swimmer.store') }}" method="POST" class="w-full sm:w-auto m-0" data-confirm="Apakah Anda yakin ingin menetapkan {{ $k->nama }} sebagai Best Member of the Month untuk periode {{ $namaBulanIni }} {{ $tahunIni }}?">
@@ -1382,21 +1390,47 @@
                         <span class="w-2 h-2 rounded-full bg-slate-400"></span>
                         <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Atau Pilih Siswa Lainnya di Cabang Ini</h4>
                     </div>
-                    <form action="{{ route('admin.best_swimmer.store') }}" method="POST" class="space-y-3" data-confirm="Apakah Anda yakin ingin menetapkan siswa pilihan Anda sebagai Best Member untuk periode {{ $namaBulanIni }} {{ $tahunIni }}?">
+                    <form id="bmManualForm" action="{{ route('admin.best_swimmer.store') }}" method="POST" class="space-y-3" data-confirm="Apakah Anda yakin ingin menetapkan siswa pilihan Anda sebagai Best Member untuk periode {{ $namaBulanIni }} {{ $tahunIni }}?">
                         @csrf
                         <input type="hidden" name="tahun" value="{{ $tahunIni }}">
                         <input type="hidden" name="bulan" value="{{ $bulanIni }}">
+                        <input type="hidden" name="id_siswa" id="bmSelectedSiswaId" value="">
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <div class="sm:col-span-2">
-                                <select name="id_siswa" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#008cc9] text-xs font-medium text-slate-700 bg-white">
-                                    <option value="">-- Pilih Siswa Cabang Ini (A-Z) --</option>
+                            <div class="sm:col-span-2 relative" id="bmSiswaComboBox">
+                                <div class="relative">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[11px] pointer-events-none"></i>
+                                    <input type="text" id="bmSiswaSearchInput" autocomplete="off" required
+                                        placeholder="Ketik nama atau pilih siswa (A-Z)..."
+                                        onfocus="openBmSiswaDropdown()"
+                                        oninput="filterBmSiswaDropdown(this.value)"
+                                        class="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#008cc9] text-xs font-medium text-slate-700 bg-white">
+                                    <button type="button" onclick="toggleBmSiswaDropdown()" aria-label="Buka daftar siswa"
+                                        class="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                                        <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                    </button>
+                                </div>
+                                <div id="bmSiswaDropdown" class="hidden absolute left-0 right-0 bottom-full mb-1.5 z-40 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-slate-100">
                                     @foreach($allKandidatSiswa as $ks)
-                                        <option value="{{ $ks->id }}" {{ ($bestMember && $bestMember->id == $ks->id) ? 'selected' : '' }}>
-                                            {{ $ks->nama }} ({{ $ks->nama_kelas }}) · Hadir: {{ $ks->total_hadir }}x · Progres: {{ round($ks->progres_pct) }}%
-                                        </option>
+                                        @php
+                                            $bmLabel = $ks->nama . ' (' . ($ks->nama_kelas ?? '-') . ') · Hadir: ' . $ks->total_hadir . 'x · Progres: ' . round($ks->progres_pct) . '%';
+                                        @endphp
+                                        <button type="button"
+                                            class="bm-siswa-option w-full text-left px-3.5 py-2.5 hover:bg-sky-50 transition flex items-center justify-between gap-2 cursor-pointer"
+                                            data-id="{{ $ks->id }}"
+                                            data-label="{{ $bmLabel }}"
+                                            data-search="{{ strtolower($ks->nama . ' ' . ($ks->nama_kelas ?? '')) }}"
+                                            onclick="selectBmSiswa(this)">
+                                            <div class="min-w-0">
+                                                <div class="text-xs font-bold text-slate-800 truncate">{{ $ks->nama }}</div>
+                                                <div class="text-[10px] text-slate-500 truncate">{{ $ks->nama_kelas ?? '-' }} · Hadir: {{ $ks->total_hadir }}x · Progres: {{ round($ks->progres_pct) }}%</div>
+                                            </div>
+                                        </button>
                                     @endforeach
-                                </select>
+                                    <div id="bmSiswaEmptyMsg" class="hidden px-3.5 py-4 text-center text-[11px] text-slate-400">
+                                        Siswa tidak ditemukan.
+                                    </div>
+                                </div>
                             </div>
                             <div>
                                 <button type="submit" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5">
@@ -1405,6 +1439,69 @@
                             </div>
                         </div>
                     </form>
+                    <script>
+                        (function() {
+                            const searchInput = document.getElementById('bmSiswaSearchInput');
+                            const hiddenId = document.getElementById('bmSelectedSiswaId');
+                            const dropdown = document.getElementById('bmSiswaDropdown');
+                            const comboBox = document.getElementById('bmSiswaComboBox');
+                            const emptyMsg = document.getElementById('bmSiswaEmptyMsg');
+
+                            if (searchInput) {
+                                searchInput.setCustomValidity('Silakan pilih siswa dari daftar.');
+                            }
+
+                            window.openBmSiswaDropdown = function() {
+                                if (!dropdown) return;
+                                dropdown.classList.remove('hidden');
+                                filterBmSiswaDropdown(searchInput ? searchInput.value : '');
+                            };
+
+                            window.toggleBmSiswaDropdown = function() {
+                                if (!dropdown) return;
+                                if (dropdown.classList.contains('hidden')) {
+                                    openBmSiswaDropdown();
+                                    if (searchInput) searchInput.focus();
+                                } else {
+                                    dropdown.classList.add('hidden');
+                                }
+                            };
+
+                            window.filterBmSiswaDropdown = function(query) {
+                                if (!dropdown) return;
+                                dropdown.classList.remove('hidden');
+                                const q = String(query || '').toLowerCase().trim();
+                                if (hiddenId && searchInput && searchInput.dataset.selectedLabel !== searchInput.value) {
+                                    hiddenId.value = '';
+                                    searchInput.setCustomValidity('Silakan pilih siswa dari daftar.');
+                                }
+                                let visibleCount = 0;
+                                dropdown.querySelectorAll('.bm-siswa-option').forEach(function(opt) {
+                                    const match = !q || (opt.dataset.search || '').includes(q);
+                                    opt.classList.toggle('hidden', !match);
+                                    if (match) visibleCount++;
+                                });
+                                if (emptyMsg) {
+                                    emptyMsg.classList.toggle('hidden', visibleCount > 0);
+                                }
+                            };
+
+                            window.selectBmSiswa = function(btn) {
+                                if (!btn || !hiddenId || !searchInput) return;
+                                hiddenId.value = btn.dataset.id || '';
+                                searchInput.value = btn.dataset.label || '';
+                                searchInput.dataset.selectedLabel = searchInput.value;
+                                searchInput.setCustomValidity('');
+                                if (dropdown) dropdown.classList.add('hidden');
+                            };
+
+                            document.addEventListener('click', function(e) {
+                                if (comboBox && dropdown && !comboBox.contains(e.target)) {
+                                    dropdown.classList.add('hidden');
+                                }
+                            });
+                        })();
+                    </script>
                 </div>
                 @endif
 
