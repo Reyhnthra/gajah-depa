@@ -167,7 +167,7 @@
                 </div>
                 <div class="truncate">
                     <div class="text-sm font-bold text-white truncate">{{ Auth::user()->nama ?? 'Hendra Rizki' }}</div>
-                    <div class="text-[11px] text-slate-300 truncate">Orang Tua dari {{ $siswa->nama ?? 'Anak' }}</div>
+                    <div class="text-[11px] text-slate-300 truncate">{{ Auth::user()->email ?? '-' }}</div>
                 </div>
             </div>
 
