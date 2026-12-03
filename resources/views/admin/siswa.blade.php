@@ -877,6 +877,7 @@
                                     'tanggal_lahir'      => $pending->tanggal_lahir ?? '',
                                     'tanggal_lahir_fmt'  => $pending->tanggal_lahir ? date('d M Y', strtotime($pending->tanggal_lahir)) : '-',
                                     'umur'               => $age,
+                                    'jenis_kelamin'      => $pending->jenis_kelamin ?? 'laki-laki',
                                     'sekolah'            => $pending->sekolah ?? '-',
                                     'nama_kelas'         => $pending->nama_kelas ?? 'Pemula A',
                                     'nama_cabang'        => $pending->nama_cabang ?? 'Kemang',
@@ -995,11 +996,25 @@
                     </div>
                 </div>
 
-                <!-- Asal Sekolah -->
-                <div>
-                    <label for="sekolah" class="block font-semibold text-slate-700 mb-1.5">Asal Sekolah <span class="text-rose-500">*</span></label>
-                    <input type="text" id="sekolah" name="sekolah" value="{{ old('sekolah') }}" required placeholder="Nama asal sekolah (contoh: SDN 1 Sumedang)"
-                        class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
+                <!-- Jenis Kelamin & Asal Sekolah -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="jenis_kelamin" class="block font-semibold text-slate-700 mb-1.5">Jenis Kelamin <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <select id="jenis_kelamin" name="jenis_kelamin" required
+                                class="w-full appearance-none px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00a5ec] pr-8">
+                                <option value="" disabled {{ old('jenis_kelamin') ? '' : 'selected' }}>Pilih jenis kelamin</option>
+                                <option value="laki-laki" {{ old('jenis_kelamin') === 'laki-laki' ? 'selected' : '' }}>Laki-Laki</option>
+                                <option value="perempuan" {{ old('jenis_kelamin') === 'perempuan' ? 'selected' : '' }}>Perempuan</option>
+                            </select>
+                            <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="sekolah" class="block font-semibold text-slate-700 mb-1.5">Asal Sekolah <span class="text-rose-500">*</span></label>
+                        <input type="text" id="sekolah" name="sekolah" value="{{ old('sekolah') }}" required placeholder="Nama asal sekolah (contoh: SDN 1 Sumedang)"
+                            class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
+                    </div>
                 </div>
 
                 <!-- Pilihan Level Kelas (Pemula A, Pemula B, Lanjutan, Senior) -->
@@ -1388,14 +1403,26 @@
                             </div>
                         </div>
 
-                        <input type="hidden" id="editJenisKelamin" name="jenis_kelamin" value="laki-laki">
                         <input type="hidden" id="editAlamatOrtu" name="alamat" value="">
 
-                        <!-- Asal Sekolah -->
-                        <div>
-                            <label class="block font-semibold text-slate-700 mb-1.5">Asal Sekolah <span class="text-rose-500">*</span></label>
-                            <input type="text" id="editSekolah" name="sekolah" required
-                                class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
+                        <!-- Jenis Kelamin & Asal Sekolah -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="editJenisKelamin" class="block font-semibold text-slate-700 mb-1.5">Jenis Kelamin <span class="text-rose-500">*</span></label>
+                                <div class="relative">
+                                    <select id="editJenisKelamin" name="jenis_kelamin" required
+                                        class="w-full appearance-none px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00a5ec] pr-8">
+                                        <option value="laki-laki">Laki-Laki</option>
+                                        <option value="perempuan">Perempuan</option>
+                                    </select>
+                                    <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none"></i>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="editSekolah" class="block font-semibold text-slate-700 mb-1.5">Asal Sekolah <span class="text-rose-500">*</span></label>
+                                <input type="text" id="editSekolah" name="sekolah" required
+                                    class="w-full px-3.5 py-2.5 bg-[#f8fafc] border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00a5ec]">
+                            </div>
                         </div>
 
                         <!-- Tingkat Kelas -->
@@ -1566,7 +1593,7 @@
                         <i class="fa-solid fa-graduation-cap text-[#00a5ec]"></i>
                         <span>Data Calon Siswa</span>
                     </h4>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                         <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
                             <p class="text-slate-400 text-[11px] mb-0.5">Tempat, Tgl Lahir</p>
                             <p id="mdpTTL" class="font-bold text-slate-700"></p>
@@ -1574,6 +1601,10 @@
                         <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
                             <p class="text-slate-400 text-[11px] mb-0.5">Umur</p>
                             <p id="mdpUmur" class="font-bold text-slate-700"></p>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                            <p class="text-slate-400 text-[11px] mb-0.5">Jenis Kelamin</p>
+                            <p id="mdpJenisKelamin" class="font-bold text-slate-700"></p>
                         </div>
                         <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
                             <p class="text-slate-400 text-[11px] mb-0.5">Asal Sekolah</p>
@@ -1783,7 +1814,8 @@
                 document.getElementById('dsTTL').textContent = `${data.tempat_lahir || '-'}, ${data.tanggal_lahir_formatted}${ageText}`;
             }
             if (document.getElementById('dsJenisKelamin')) {
-                document.getElementById('dsJenisKelamin').textContent = data.jenis_kelamin || '-';
+                const jkRaw = String(data.jenis_kelamin || '').toLowerCase();
+                document.getElementById('dsJenisKelamin').textContent = jkRaw === 'perempuan' ? 'Perempuan' : (jkRaw === 'laki-laki' ? 'Laki-Laki' : (data.jenis_kelamin || '-'));
             }
             if (document.getElementById('dsSekolah')) {
                 document.getElementById('dsSekolah').textContent = data.sekolah || '-';
@@ -1997,7 +2029,10 @@
             if (document.getElementById('editNamaSiswa')) document.getElementById('editNamaSiswa').value = data.nama;
             if (document.getElementById('editTempatLahir')) document.getElementById('editTempatLahir').value = data.tempat_lahir !== '-' ? data.tempat_lahir : '';
             if (document.getElementById('editTanggalLahir')) document.getElementById('editTanggalLahir').value = data.tanggal_lahir_raw;
-            if (document.getElementById('editJenisKelamin')) document.getElementById('editJenisKelamin').value = data.jenis_kelamin || 'laki-laki';
+            if (document.getElementById('editJenisKelamin')) {
+                const jkEdit = String(data.jenis_kelamin || '').toLowerCase();
+                document.getElementById('editJenisKelamin').value = (jkEdit === 'perempuan') ? 'perempuan' : 'laki-laki';
+            }
             if (document.getElementById('editTingkatKelas')) document.getElementById('editTingkatKelas').value = data.tingkat_kelas || 'Pemula A';
             if (document.getElementById('editSekolah')) document.getElementById('editSekolah').value = data.sekolah !== '-' ? data.sekolah : '';
             if (document.getElementById('editIdCabang') && data.id_cabang) {
@@ -2747,6 +2782,11 @@
             const ttl = (data.tempat_lahir && data.tempat_lahir !== '-' ? data.tempat_lahir + ', ' : '') + (data.tanggal_lahir_fmt || '-');
             document.getElementById('mdpTTL').textContent = ttl;
             document.getElementById('mdpUmur').textContent = (data.umur ? data.umur + ' Tahun' : '-');
+            const mdpJkEl = document.getElementById('mdpJenisKelamin');
+            if (mdpJkEl) {
+                const jkPend = String(data.jenis_kelamin || '').toLowerCase();
+                mdpJkEl.textContent = jkPend === 'perempuan' ? 'Perempuan' : (jkPend === 'laki-laki' ? 'Laki-Laki' : '-');
+            }
             document.getElementById('mdpSekolah').textContent = data.sekolah || '-';
             document.getElementById('mdpKelasCabang').textContent = data.nama_kelas || '-';
 

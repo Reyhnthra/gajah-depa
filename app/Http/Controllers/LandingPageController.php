@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use App\Models\Cabang;
 use App\Mail\PendaftarBaruAdminMail;
 use App\Support\TextFormat;
@@ -82,6 +83,7 @@ class LandingPageController extends Controller
             'nama_siswa'          => 'required|string|max:255',
             'tempat_lahir'        => 'required|string|max:100',
             'tanggal_lahir'       => 'required|date',
+            'jenis_kelamin'       => 'required|in:laki-laki,perempuan',
             'sekolah'             => 'required|string|max:255',
             'nama_orang_tua'      => 'required|string|max:255',
             'email'               => 'required|email|max:255',
@@ -93,8 +95,9 @@ class LandingPageController extends Controller
             'bukti_pembayaran'    => 'nullable|image|max:2048',
             'surat_perjanjian'    => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ], [
-            'no_hp.required'      => 'Nomor WhatsApp wajib diisi.',
-            'no_hp.min'           => 'Nomor WhatsApp minimal 9 digit angka.',
+            'jenis_kelamin.required' => 'Jenis kelamin calon siswa wajib dipilih.',
+            'no_hp.required'         => 'Nomor WhatsApp wajib diisi.',
+            'no_hp.min'              => 'Nomor WhatsApp minimal 9 digit angka.',
         ]);
 
         // Pastikan direktori uploads tersedia
@@ -146,7 +149,7 @@ class LandingPageController extends Controller
         $emailPendaftar = TextFormat::email($request->email);
 
         // Insert data pendaftar baru ke tabel database
-        DB::table('pendaftaran_baru')->insert([
+        $pendaftarData = [
             'nama_siswa'         => $namaSiswa,
             'tempat_lahir'       => $tempatLahir,
             'tanggal_lahir'      => $request->tanggal_lahir,
@@ -165,7 +168,13 @@ class LandingPageController extends Controller
             'surat_perjanjian'   => $surat_perjanjian,
             'status_pendaftaran' => 'pending',
             'created_at'         => now(),
-        ]);
+        ];
+
+        if (Schema::hasColumn('pendaftaran_baru', 'jenis_kelamin')) {
+            $pendaftarData['jenis_kelamin'] = $request->jenis_kelamin;
+        }
+
+        DB::table('pendaftaran_baru')->insert($pendaftarData);
 
         // 📧 Kirim notifikasi email ke Admin Cabang / Admin Utama
         try {

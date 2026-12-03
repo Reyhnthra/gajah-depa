@@ -1373,7 +1373,7 @@
                             </div>
                         </div>
 
-                        {{-- Tanggal Lahir & Level/Kelas --}}
+                        {{-- Tanggal Lahir & Jenis Kelamin --}}
                         <div class="grid gap-6 sm:grid-cols-2">
                             <div>
                                 <label class="text-sm font-bold text-slate-800">Tanggal Lahir <span
@@ -1382,12 +1382,27 @@
                                     class="mt-2 w-full rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 text-sm font-medium text-slate-700 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
                             </div>
                             <div>
-                                <label class="text-sm font-bold text-slate-800">Asal Sekolah <span
+                                <label class="text-sm font-bold text-slate-800">Jenis Kelamin <span
                                         class="text-red-500">*</span></label>
-                                <input type="text" name="sekolah" required value="{{ old('sekolah') }}"
-                                    placeholder="Nama sekolah saat ini"
-                                    class="mt-2 w-full rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 text-sm font-medium text-slate-700 placeholder-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
+                                <div class="relative mt-2">
+                                    <select name="jenis_kelamin" required
+                                        class="w-full appearance-none rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 pr-10 text-sm font-medium text-slate-700 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
+                                        <option value="" disabled {{ old('jenis_kelamin') ? '' : 'selected' }}>Pilih jenis kelamin</option>
+                                        <option value="laki-laki" {{ old('jenis_kelamin') === 'laki-laki' ? 'selected' : '' }}>Laki-Laki</option>
+                                        <option value="perempuan" {{ old('jenis_kelamin') === 'perempuan' ? 'selected' : '' }}>Perempuan</option>
+                                    </select>
+                                    <i class="fa-solid fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none"></i>
+                                </div>
                             </div>
+                        </div>
+
+                        {{-- Asal Sekolah --}}
+                        <div>
+                            <label class="text-sm font-bold text-slate-800">Asal Sekolah <span
+                                    class="text-red-500">*</span></label>
+                            <input type="text" name="sekolah" required value="{{ old('sekolah') }}"
+                                placeholder="Nama sekolah saat ini"
+                                class="mt-2 w-full rounded-xl border border-transparent bg-[#f1f5f9] p-3.5 text-sm font-medium text-slate-700 placeholder-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none transition-all duration-200">
                         </div>
 
                         {{-- Foto Siswa --}}
