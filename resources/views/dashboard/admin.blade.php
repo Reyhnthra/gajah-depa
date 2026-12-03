@@ -212,15 +212,40 @@
             $saldoKas = $totalMasuk - $totalKeluar;
 
             // Hitung Best Member of the Month
-            $tahunIni = (int) date('Y');
-            $bulanIni = (int) date('m');
+            $nowWib = \Carbon\Carbon::now('Asia/Jakarta');
+            $bmBulanParam = request()->query('bm_bulan');
+            $bmTahunParam = request()->query('bm_tahun');
+
+            if ($bmBulanParam && $bmTahunParam) {
+                $tahunIni = (int) $bmTahunParam;
+                $bulanIni = max(1, min(12, (int) $bmBulanParam));
+            } else {
+                $tahunIni = (int) $nowWib->year;
+                $bulanIni = (int) $nowWib->month;
+
+                // Jika belum masuk tgl 25 bulan berjalan dan Best Member bulan lalu belum ditetapkan,
+                // otomatis arahkan ke bulan lalu karena penetapan terbuka mulai tgl 25 hingga ditetapkan (tanpa batas akhir bulan).
+                if ($nowWib->day < 25 && \Illuminate\Support\Facades\Schema::hasTable('best_swimmer')) {
+                    $prevPeriod = $nowWib->copy()->subMonthNoOverflow();
+                    $prevSudahDitetapkan = \Illuminate\Support\Facades\DB::table('best_swimmer')
+                        ->where('id_cabang', $adminCabang ?: 1)
+                        ->where('tahun', (int) $prevPeriod->year)
+                        ->where('bulan', (int) $prevPeriod->month)
+                        ->exists();
+                    if (!$prevSudahDitetapkan) {
+                        $tahunIni = (int) $prevPeriod->year;
+                        $bulanIni = (int) $prevPeriod->month;
+                    }
+                }
+            }
+
             $listNamaBulan = [
                 '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
                 '04' => 'April', '05' => 'Mei', '06' => 'Juni',
                 '07' => 'Juli', '08' => 'Agustus', '09' => 'September',
                 '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
             ];
-            $namaBulanIni = $listNamaBulan[date('m')] ?? 'Bulan Ini';
+            $namaBulanIni = $listNamaBulan[sprintf('%02d', $bulanIni)] ?? 'Bulan Ini';
             $namaCabangAdmin = Auth::user()->cabang ? Auth::user()->cabang->nama : 'Gajah Depa';
 
             $kandidatQuery = \Illuminate\Support\Facades\DB::table('siswa')
@@ -406,8 +431,8 @@
                 $isLocked = false;
             }
 
-            $tanggalHariIni = (int) date('j');
-            $isBukaPemilihan = ($tanggalHariIni >= 25);
+            $bukaMulaiBm = \Carbon\Carbon::create($tahunIni, $bulanIni, 25, 0, 0, 0, 'Asia/Jakarta');
+            $isBukaPemilihan = $nowWib->greaterThanOrEqualTo($bukaMulaiBm);
             $canClickCard = true; // Admin selalu dapat mengklik kartu untuk melihat detail kandidat atau membatalkan penetapan
         @endphp
 
@@ -530,7 +555,7 @@
                                     {{ $bestMember->nama }}
                                 </div>
                                 <div class="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate flex items-center">
-                                    <span class="w-2 h-2 rounded-full bg-amber-400 mr-1.5 shrink-0"></span> {{ $namaBulanIni }} {{ date('Y') }} · {{ $bestMember->nama_cabang ?? 'Gajah Depa' }}
+                                    <span class="w-2 h-2 rounded-full bg-amber-400 mr-1.5 shrink-0"></span> {{ $namaBulanIni }} {{ $tahunIni }} · {{ $bestMember->nama_cabang ?? 'Gajah Depa' }}
                                 </div>
                             </div>
                         </div>
@@ -544,7 +569,7 @@
                                     Belum Ditetapkan
                                 </div>
                                 <div class="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate flex items-center">
-                                    <span class="w-2 h-2 rounded-full bg-slate-300 mr-1.5 shrink-0"></span> {{ $namaBulanIni }} {{ date('Y') }} · {{ $namaCabangAdmin }}
+                                    <span class="w-2 h-2 rounded-full bg-slate-300 mr-1.5 shrink-0"></span> {{ $namaBulanIni }} {{ $tahunIni }} · {{ $namaCabangAdmin }}
                                 </div>
                             </div>
                         </div>
@@ -1141,6 +1166,12 @@
                 closeBestMemberModal();
             }
         });
+
+        @if(request()->query('open_bm') == '1')
+        document.addEventListener('DOMContentLoaded', function() {
+            openBestMemberModal();
+        });
+        @endif
     </script>
 
     <!-- Modal Pemilihan Best Member of the Month -->
@@ -1168,6 +1199,27 @@
             <!-- Content Modal (Scrollable) -->
             <div class="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 min-w-0">
 
+                <!-- Pilih Periode Bulan & Tahun -->
+                <form method="GET" action="{{ route('admin.dashboard') }}" class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 py-2.5 text-xs">
+                    <input type="hidden" name="open_bm" value="1">
+                    <span class="font-semibold text-slate-600 flex items-center gap-1.5">
+                        <i class="fa-regular fa-calendar text-[#008cc9]"></i>
+                        <span>Periode Penilaian:</span>
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <select name="bm_bulan" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-[#008cc9] cursor-pointer">
+                            @foreach($listNamaBulan as $kodeBln => $labelBln)
+                                <option value="{{ (int) $kodeBln }}" {{ (int) $bulanIni === (int) $kodeBln ? 'selected' : '' }}>{{ $labelBln }}</option>
+                            @endforeach
+                        </select>
+                        <select name="bm_tahun" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-[#008cc9] cursor-pointer">
+                            @for($yOpt = (int) $nowWib->year; $yOpt >= max(2025, (int) $nowWib->year - 2); $yOpt--)
+                                <option value="{{ $yOpt }}" {{ (int) $tahunIni === $yOpt ? 'selected' : '' }}>{{ $yOpt }}</option>
+                            @endfor
+                        </select>
+                    </div>
+                </form>
+
                 <!-- Info Box Kriteria / Status Kunci -->
                 @if($isLocked)
                     <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
@@ -1187,12 +1239,20 @@
                             </button>
                         </form>
                     </div>
+                @elseif(!$isBukaPemilihan)
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs text-amber-900">
+                        <i class="fa-solid fa-clock text-amber-600 mt-0.5 text-sm shrink-0"></i>
+                        <div>
+                            <span class="font-bold text-amber-900">Belum Memasuki Jadwal Penetapan:</span>
+                            Penetapan Best Member untuk <span class="font-bold">{{ $namaBulanIni }} {{ $tahunIni }}</span> dibuka mulai <span class="font-bold">tanggal 25 {{ $namaBulanIni }} {{ $tahunIni }}</span> dan tetap terbuka sampai ditetapkan (tanpa batas akhir bulan).
+                        </div>
+                    </div>
                 @else
                     <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-100 flex items-start gap-3 text-xs text-sky-900">
                         <i class="fa-solid fa-circle-info text-[#008cc9] mt-0.5 text-sm shrink-0"></i>
                         <div>
                             <span class="font-bold text-[#008cc9]">Kriteria Perhitungan Rekomendasi:</span>
-                            Daftar Top 5 di bawah ini dihitung otomatis oleh sistem berdasarkan <span class="font-bold">Total Kehadiran</span> dan <span class="font-bold">Capaian Progres Renang</span> bulan {{ $namaBulanIni }} {{ $tahunIni }}. <span class="font-bold text-amber-700">Perhatian:</span> Penetapan hanya dapat dilakukan 1 kali dan tidak dapat diganti selama sebulan.
+                            Daftar Top 5 di bawah ini dihitung otomatis oleh sistem berdasarkan <span class="font-bold">Total Kehadiran</span> dan <span class="font-bold">Capaian Progres Renang</span> bulan {{ $namaBulanIni }} {{ $tahunIni }}. Penetapan dibuka mulai tanggal 25 dan tetap terbuka sampai ditetapkan.
                         </div>
                     </div>
                 @endif
@@ -1289,8 +1349,12 @@
                                         <div class="w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed">
                                             <i class="fa-solid fa-lock text-[10px]"></i> Terkunci
                                         </div>
+                                    @elseif(!$isBukaPemilihan)
+                                        <div class="w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed">
+                                            <i class="fa-solid fa-clock text-[10px]"></i> Dibuka tgl 25
+                                        </div>
                                     @else
-                                        <form action="{{ route('admin.best_swimmer.store') }}" method="POST" class="w-full sm:w-auto m-0" data-confirm="Apakah Anda yakin ingin menetapkan {{ $k->nama }} sebagai Best Member of the Month? Pilihan ini hanya dapat dilakukan 1 kali dan tidak dapat diganti selama sebulan.">
+                                        <form action="{{ route('admin.best_swimmer.store') }}" method="POST" class="w-full sm:w-auto m-0" data-confirm="Apakah Anda yakin ingin menetapkan {{ $k->nama }} sebagai Best Member of the Month untuk periode {{ $namaBulanIni }} {{ $tahunIni }}?">
                                             @csrf
                                             <input type="hidden" name="id_siswa" value="{{ $k->id }}">
                                             <input type="hidden" name="tahun" value="{{ $tahunIni }}">
@@ -1311,14 +1375,14 @@
                     </div>
                 </div>
 
-                @if(!$isLocked)
+                @if(!$isLocked && $isBukaPemilihan)
                 <!-- Bagian 2: Atau Pilih dari Seluruh Siswa Cabang Ini -->
                 <div class="pt-3 border-t border-slate-100">
                     <div class="flex items-center gap-2 mb-2">
                         <span class="w-2 h-2 rounded-full bg-slate-400"></span>
                         <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Atau Pilih Siswa Lainnya di Cabang Ini</h4>
                     </div>
-                    <form action="{{ route('admin.best_swimmer.store') }}" method="POST" class="space-y-3" data-confirm="Apakah Anda yakin ingin menetapkan siswa pilihan Anda sebagai Best Member? Pilihan ini hanya dapat dilakukan 1 kali dan tidak dapat diganti selama sebulan.">
+                    <form action="{{ route('admin.best_swimmer.store') }}" method="POST" class="space-y-3" data-confirm="Apakah Anda yakin ingin menetapkan siswa pilihan Anda sebagai Best Member untuk periode {{ $namaBulanIni }} {{ $tahunIni }}?">
                         @csrf
                         <input type="hidden" name="tahun" value="{{ $tahunIni }}">
                         <input type="hidden" name="bulan" value="{{ $bulanIni }}">

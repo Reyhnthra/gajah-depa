@@ -78,9 +78,12 @@ Route::middleware(['auth', 'admin'])->group(function () {
             });
         }
 
-        // Cek tanggal pemilihan (hanya dibuka mulai tanggal 25 setiap bulannya)
-        if ((int) date('j') < 25) {
-            return redirect()->back()->with('error', 'Penetapan Best Member baru dapat dilakukan mulai tanggal 25 setiap bulannya agar data latihan bulan berjalan terkumpul lengkap.');
+        // Cek tanggal pemilihan (dibuka mulai tanggal 25 pada bulan target dan tetap terbuka sampai ditetapkan, tanpa batas akhir bulan)
+        $targetTahun = (int) $request->tahun;
+        $targetBulan = (int) $request->bulan;
+        $bukaMulai = \Carbon\Carbon::create($targetTahun, $targetBulan, 25, 0, 0, 0, 'Asia/Jakarta');
+        if (\Carbon\Carbon::now('Asia/Jakarta')->lt($bukaMulai)) {
+            return redirect()->back()->with('error', 'Penetapan Best Member untuk periode tersebut baru dibuka mulai tanggal 25 bulan bersangkutan.');
         }
 
         // Cek apakah Best Member bulan ini sudah pernah ditetapkan
