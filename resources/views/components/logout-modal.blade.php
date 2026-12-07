@@ -283,12 +283,12 @@
         // ==========================================
         const INACTIVITY_LIMIT_MS = 20 * 60 * 1000; // 20 Menit (1.200.000 ms)
         const STORAGE_KEY = 'gd_last_active_time';
-        let lastRecordedTime = Date.now();
+        let lastRecordedTime = 0;
 
-        function recordActivity() {
+        function recordActivity(force = false) {
             const now = Date.now();
             // Throttle penyimpanan agar tidak membebani localStorage setiap pergerakan pixel mouse (tiap 3 detik)
-            if (now - lastRecordedTime > 3000) {
+            if (force || now - lastRecordedTime > 3000) {
                 lastRecordedTime = now;
                 try {
                     localStorage.setItem(STORAGE_KEY, String(now));
@@ -296,12 +296,21 @@
             }
         }
 
-        // Catat aktivitas awal saat halaman dibuka
-        recordActivity();
+        // Pastikan timestamp aktivitas selalu di-reset saat halaman baru dibuka (mencegah langsung logout setelah login ulang)
+        recordActivity(true);
+
+        const confirmedLogoutForm = document.getElementById('confirmedLogoutForm');
+        if (confirmedLogoutForm) {
+            confirmedLogoutForm.addEventListener('submit', function() {
+                try {
+                    localStorage.removeItem(STORAGE_KEY);
+                } catch (e) {}
+            });
+        }
 
         // Pantau interaksi pengguna di browser
         ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
-            window.addEventListener(evt, recordActivity, { passive: true });
+            window.addEventListener(evt, function() { recordActivity(false); }, { passive: true });
         });
 
         // Pengecekan berkala setiap 5 detik
