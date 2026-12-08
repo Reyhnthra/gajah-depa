@@ -25,6 +25,11 @@ class AbsensiSyncService
             return;
         }
 
+        // Rapikan keterangan lama dari sinkronisasi sebelumnya menjadi "Tidak Hadir" saja
+        DB::table('absensi_siswa')
+            ->where('keterangan', 'Tidak diabsen oleh coach (Otomatis Tidak Hadir)')
+            ->update(['keterangan' => 'Tidak Hadir']);
+
         $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
 
         // Cari seluruh sesi (tanggal_kehadiran, id_kelas) yang sudah lewat hari dan sudah dibuka absensinya
@@ -89,7 +94,7 @@ class AbsensiSyncService
                 $row = [
                     'tanggal_kehadiran' => $tanggal,
                     'status_kehadiran'  => 'tidak_hadir',
-                    'keterangan'        => 'Tidak diabsen oleh coach (Otomatis Tidak Hadir)',
+                    'keterangan'        => 'Tidak Hadir',
                     'id_siswa'          => $siswaId,
                     'created_at'        => $now,
                     'updated_at'        => $now,

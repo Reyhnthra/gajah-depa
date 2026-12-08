@@ -2042,6 +2042,10 @@
                     submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
                 }
             }
+
+            if (typeof syncPenilaianStyleOptions === 'function') {
+                syncPenilaianStyleOptions();
+            }
         }
 
         function openTambahPenilaianModalWith(siswaId, tanggal, idKelas = null) {
@@ -2058,7 +2062,119 @@
         }
 
         const STANDARD_GAYA_RENANG = ['Gaya Bebas', 'Gaya Dada', 'Gaya Punggung', 'Gaya Kupu-kupu', 'Gaya Ganti'];
+        const gradedStylesMap = @json($gradedStylesMap ?? []);
         let _penilaianItemIdx = 0;
+
+        function getExistingStylesForSelection() {
+            const tgl = document.getElementById('penilaianTanggal')?.value || '';
+            const siswaId = document.getElementById('penilaianSiswaSelect')?.value || '';
+            if (!tgl || !siswaId) return [];
+            const byDate = gradedStylesMap[tgl] || {};
+            const list = byDate[siswaId] || [];
+            return Array.isArray(list) ? list.map(s => String(s).toLowerCase().trim()) : [];
+        }
+
+        function setRowManualMode(idx, isManual) {
+            const selectWrap = document.getElementById(`gayaSelectWrap_${idx}`);
+            const manualWrap = document.getElementById(`gayaManualWrap_${idx}`);
+            const selectEl = document.getElementById(`gayaSelect_${idx}`);
+            const inputEl = document.getElementById(`gayaManualInput_${idx}`);
+            const btnToggle = document.getElementById(`btnToggleGaya_${idx}`);
+            if (!selectWrap || !manualWrap || !selectEl || !inputEl) return;
+
+            if (isManual) {
+                selectWrap.classList.add('hidden');
+                manualWrap.classList.remove('hidden');
+                selectEl.disabled = true;
+                selectEl.removeAttribute('name');
+                selectEl.required = false;
+
+                inputEl.disabled = false;
+                inputEl.setAttribute('name', `items[${idx}][gaya_renang]`);
+                inputEl.required = true;
+                if (btnToggle) btnToggle.textContent = 'Pilih dari daftar';
+            } else {
+                selectWrap.classList.remove('hidden');
+                manualWrap.classList.add('hidden');
+                selectEl.disabled = false;
+                selectEl.setAttribute('name', `items[${idx}][gaya_renang]`);
+                selectEl.required = true;
+
+                inputEl.disabled = true;
+                inputEl.removeAttribute('name');
+                inputEl.required = false;
+                inputEl.setCustomValidity('');
+                if (btnToggle) btnToggle.textContent = 'Isi manual';
+            }
+        }
+
+        function syncPenilaianStyleOptions() {
+            const container = document.getElementById('penilaianItemsContainer');
+            if (!container) return;
+
+            const existingDbStyles = getExistingStylesForSelection();
+            const rows = Array.from(container.querySelectorAll('.penilaian-item-row'));
+
+            // Kumpulkan nilai aktif setiap baris
+            const getRowActiveStyle = (row) => {
+                const idx = row.dataset.idx;
+                const selectEl = document.getElementById(`gayaSelect_${idx}`);
+                const inputEl = document.getElementById(`gayaManualInput_${idx}`);
+                if (selectEl && !selectEl.disabled) {
+                    return String(selectEl.value || '').trim().toLowerCase();
+                }
+                if (inputEl && !inputEl.disabled) {
+                    return String(inputEl.value || '').trim().toLowerCase();
+                }
+                return '';
+            };
+
+            rows.forEach((row) => {
+                const idx = row.dataset.idx;
+                const selectEl = document.getElementById(`gayaSelect_${idx}`);
+                const inputEl = document.getElementById(`gayaManualInput_${idx}`);
+                const btnToggle = document.getElementById(`btnToggleGaya_${idx}`);
+                if (!selectEl || !inputEl) return;
+
+                const usedByOthers = new Set(existingDbStyles);
+                rows.forEach((other) => {
+                    if (other === row) return;
+                    const val = getRowActiveStyle(other);
+                    if (val) usedByOthers.add(val);
+                });
+
+                const availableStyles = STANDARD_GAYA_RENANG.filter(g => !usedByOthers.has(g.toLowerCase()));
+                const currentVal = selectEl.value;
+
+                // Rebuild opsi dropdown sehingga gaya yang sudah dipilih di baris lain / sudah dinilai hari ini hilang dari daftar
+                selectEl.innerHTML = availableStyles.map(g =>
+                    `<option value="${g}">${g}</option>`
+                ).join('');
+
+                if (availableStyles.length === 0) {
+                    // Semua gaya standar sudah terpakai -> otomatis ke mode isi manual
+                    setRowManualMode(idx, true);
+                    if (btnToggle) btnToggle.classList.add('hidden');
+                } else {
+                    if (btnToggle) btnToggle.classList.remove('hidden');
+                    if (availableStyles.includes(currentVal)) {
+                        selectEl.value = currentVal;
+                    } else {
+                        selectEl.value = availableStyles[0];
+                    }
+                }
+
+                // Validasi duplikat untuk mode isi manual
+                if (!inputEl.disabled) {
+                    const typed = String(inputEl.value || '').trim().toLowerCase();
+                    if (typed && usedByOthers.has(typed)) {
+                        inputEl.setCustomValidity('Gaya/teknik ini sudah dipilih pada penilaian lain atau sudah dinilai hari ini.');
+                    } else {
+                        inputEl.setCustomValidity('');
+                    }
+                }
+            });
+        }
 
         function resetPenilaianItems() {
             const container = document.getElementById('penilaianItemsContainer');
@@ -2072,16 +2188,25 @@
             const container = document.getElementById('penilaianItemsContainer');
             if (!container) return;
 
-            // Pilih otomatis gaya yang belum dipilih di item sebelumnya
-            const usedStyles = Array.from(container.querySelectorAll('.penilaian-gaya-select:not(:disabled)')).map(s => s.value);
-            const nextDefaultStyle = STANDARD_GAYA_RENANG.find(g => !usedStyles.includes(g)) || STANDARD_GAYA_RENANG[0];
+            // Kumpulkan gaya yang sudah dipakai di DB (untuk siswa & tanggal terpilih) dan di item sebelumnya
+            const usedStyles = new Set(getExistingStylesForSelection());
+            container.querySelectorAll('.penilaian-item-row').forEach(row => {
+                const rIdx = row.dataset.idx;
+                const sEl = document.getElementById(`gayaSelect_${rIdx}`);
+                const iEl = document.getElementById(`gayaManualInput_${rIdx}`);
+                if (sEl && !sEl.disabled && sEl.value) usedStyles.add(sEl.value.toLowerCase());
+                if (iEl && !iEl.disabled && iEl.value.trim()) usedStyles.add(iEl.value.trim().toLowerCase());
+            });
+
+            const availableStyles = STANDARD_GAYA_RENANG.filter(g => !usedStyles.has(g.toLowerCase()));
+            const nextDefaultStyle = availableStyles[0] || '';
 
             const idx = _penilaianItemIdx++;
             const card = document.createElement('div');
             card.className = 'penilaian-item-row p-4 rounded-2xl border border-slate-200/80 bg-slate-50/40 space-y-3.5';
             card.dataset.idx = idx;
 
-            const styleOptionsHtml = STANDARD_GAYA_RENANG.map(g =>
+            const styleOptionsHtml = availableStyles.map(g =>
                 `<option value="${g}" ${g === nextDefaultStyle ? 'selected' : ''}>${g}</option>`
             ).join('');
 
@@ -2106,13 +2231,13 @@
                         </button>
                     </div>
                     <div id="gayaSelectWrap_${idx}">
-                        <select id="gayaSelect_${idx}" name="items[${idx}][gaya_renang]" required
+                        <select id="gayaSelect_${idx}" name="items[${idx}][gaya_renang]" required onchange="syncPenilaianStyleOptions()"
                             class="penilaian-gaya-select w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec]">
                             ${styleOptionsHtml}
                         </select>
                     </div>
                     <div id="gayaManualWrap_${idx}" class="hidden">
-                        <input type="text" id="gayaManualInput_${idx}" disabled
+                        <input type="text" id="gayaManualInput_${idx}" disabled oninput="syncPenilaianStyleOptions()"
                             placeholder="Ketik gaya renang / materi khusus (contoh: Drill Kaki, Start, Pembalikan)..."
                             class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec]">
                     </div>
@@ -2178,6 +2303,7 @@
 
             container.appendChild(card);
             refreshPenilaianItemHeaders();
+            syncPenilaianStyleOptions();
             if (container.children.length > 1) {
                 card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
@@ -2189,6 +2315,7 @@
             const row = btn.closest('.penilaian-item-row');
             if (row) row.remove();
             refreshPenilaianItemHeaders();
+            syncPenilaianStyleOptions();
         }
 
         function refreshPenilaianItemHeaders() {
@@ -2210,38 +2337,16 @@
         }
 
         function togglePenilaianItemManual(idx) {
-            const selectWrap = document.getElementById(`gayaSelectWrap_${idx}`);
             const manualWrap = document.getElementById(`gayaManualWrap_${idx}`);
-            const selectEl = document.getElementById(`gayaSelect_${idx}`);
             const inputEl = document.getElementById(`gayaManualInput_${idx}`);
-            const btnToggle = document.getElementById(`btnToggleGaya_${idx}`);
-            if (!selectWrap || !manualWrap || !selectEl || !inputEl) return;
+            if (!manualWrap) return;
 
             const isManualNow = manualWrap.classList.contains('hidden');
-            if (isManualNow) {
-                selectWrap.classList.add('hidden');
-                manualWrap.classList.remove('hidden');
-                selectEl.disabled = true;
-                selectEl.removeAttribute('name');
-                selectEl.required = false;
-
-                inputEl.disabled = false;
-                inputEl.setAttribute('name', `items[${idx}][gaya_renang]`);
-                inputEl.required = true;
+            setRowManualMode(idx, isManualNow);
+            if (isManualNow && inputEl) {
                 inputEl.focus();
-                if (btnToggle) btnToggle.textContent = 'Pilih dari daftar';
-            } else {
-                selectWrap.classList.remove('hidden');
-                manualWrap.classList.add('hidden');
-                selectEl.disabled = false;
-                selectEl.setAttribute('name', `items[${idx}][gaya_renang]`);
-                selectEl.required = true;
-
-                inputEl.disabled = true;
-                inputEl.removeAttribute('name');
-                inputEl.required = false;
-                if (btnToggle) btnToggle.textContent = 'Isi manual';
             }
+            syncPenilaianStyleOptions();
         }
 
         document.addEventListener('DOMContentLoaded', function() {

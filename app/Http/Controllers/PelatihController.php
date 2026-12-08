@@ -831,6 +831,20 @@ class PelatihController extends Controller
             ->get()
             ->groupBy('id_siswa');
 
+        $gradedStylesMap = [];
+        foreach ($pencapaian_per_siswa as $sid => $rows) {
+            foreach ($rows as $row) {
+                if (empty($row->tanggal_catat) || empty($row->gaya_renang)) {
+                    continue;
+                }
+                $tglKey = Carbon::parse($row->tanggal_catat)->format('Y-m-d');
+                $gayaLower = mb_strtolower(trim((string) $row->gaya_renang), 'UTF-8');
+                if ($gayaLower !== '') {
+                    $gradedStylesMap[$tglKey][$sid][] = $gayaLower;
+                }
+            }
+        }
+
         $dbYearsAbsensi = DB::table('absensi_siswa')
             ->join('siswa', 'absensi_siswa.id_siswa', '=', 'siswa.id')
             ->where('siswa.id_cabang', $idCabang)
@@ -867,6 +881,7 @@ class PelatihController extends Controller
             'tahun',
             'tanggal',
             'absensiMap',
+            'gradedStylesMap',
             'latestHadirDate',
             'cabangPelatihList',
             'idCabang',
@@ -1247,6 +1262,41 @@ class PelatihController extends Controller
                 'catatan'       => $request->catatan,
                 'kejuaraan'     => $request->kejuaraan,
             ]];
+
+        $existingStyles = DB::table('pencapaian_siswa')
+            ->where('id_siswa', $idSiswa)
+            ->where(function ($q) use ($tanggal) {
+                $q->whereDate('tanggal_catat', $tanggal)
+                  ->orWhere(function ($q2) use ($tanggal) {
+                      $q2->whereNull('tanggal_catat')
+                         ->whereDate('created_at', $tanggal);
+                  });
+            })
+            ->pluck('gaya_renang')
+            ->map(fn ($g) => mb_strtolower(trim((string) $g), 'UTF-8'))
+            ->filter()
+            ->values()
+            ->all();
+
+        $seenInBatch = [];
+        foreach ($itemsToInsert as $item) {
+            $gayaRaw = trim((string) ($item['gaya_renang'] ?? ''));
+            $gayaKey = mb_strtolower($gayaRaw, 'UTF-8');
+            if ($gayaKey === '') {
+                continue;
+            }
+            if (in_array($gayaKey, $existingStyles, true)) {
+                return redirect()->route('pelatih.siswa', ['tab' => 'penilaian_siswa', 'id_kelas' => $idKelas])
+                    ->withInput()
+                    ->with('error', "Gagal menambah penilaian: {$gayaRaw} sudah pernah dinilai untuk {$namaSiswa} pada tanggal {$tglFormatted}. Pilih gaya/teknik yang lain.");
+            }
+            if (in_array($gayaKey, $seenInBatch, true)) {
+                return redirect()->route('pelatih.siswa', ['tab' => 'penilaian_siswa', 'id_kelas' => $idKelas])
+                    ->withInput()
+                    ->with('error', "Gagal menambah penilaian: {$gayaRaw} dipilih lebih dari satu kali dalam sesi yang sama. Setiap penilaian harus memiliki gaya/teknik yang berbeda.");
+            }
+            $seenInBatch[] = $gayaKey;
+        }
 
         $now = now();
         $baseTanggalCatat = Carbon::parse($tanggal)->setTime($now->hour, $now->minute, $now->second);
