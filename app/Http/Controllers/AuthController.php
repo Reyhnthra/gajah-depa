@@ -31,11 +31,17 @@ class AuthController extends Controller
         }
 
         $user = User::where('email', $email)->first();
-        $pendaftaran = DB::table('pendaftaran_baru')
+        $pendaftaranList = DB::table('pendaftaran_baru')
             ->leftJoin('cabang', 'pendaftaran_baru.id_cabang', '=', 'cabang.id')
             ->where('pendaftaran_baru.email', $email)
             ->select('pendaftaran_baru.*', 'cabang.nama as nama_cabang')
-            ->first();
+            ->orderBy('pendaftaran_baru.created_at', 'desc')
+            ->get();
+
+        $pendaftaranDisetujui = $pendaftaranList->firstWhere('status_pendaftaran', 'disetujui');
+        $pendaftaranPending = $pendaftaranList->firstWhere('status_pendaftaran', 'pending');
+        $pendaftaranDitolak = $pendaftaranList->firstWhere('status_pendaftaran', 'ditolak');
+        $pendaftaran = $pendaftaranDisetujui ?? $pendaftaranPending ?? $pendaftaranDitolak;
 
         // 1. Akun sudah aktif (sudah punya password)
         if ($user && $user->password_set && !empty($user->password)) {
@@ -46,18 +52,18 @@ class AuthController extends Controller
             ]);
         }
 
-        // 2. Pendaftaran masih pending
-        if ($pendaftaran && $pendaftaran->status_pendaftaran === 'pending') {
+        // 2. Pendaftaran masih pending (hanya blokir jika belum ada akun/pendaftaran yang sudah disetujui)
+        if (!$user && !$pendaftaranDisetujui && $pendaftaranPending) {
             return response()->json([
                 'status' => 'pending',
-                'message' => 'Pendaftaran anak Anda (' . $pendaftaran->nama_siswa . ') masih berstatus PENDING (menunggu persetujuan Admin).',
-                'nama' => $pendaftaran->nama_orang_tua,
-                'anak' => $pendaftaran->nama_siswa,
+                'message' => 'Pendaftaran anak Anda (' . $pendaftaranPending->nama_siswa . ') masih berstatus PENDING (menunggu persetujuan Admin).',
+                'nama' => $pendaftaranPending->nama_orang_tua,
+                'anak' => $pendaftaranPending->nama_siswa,
             ]);
         }
 
-        // 3. Pendaftaran ditolak
-        if ($pendaftaran && $pendaftaran->status_pendaftaran === 'ditolak') {
+        // 3. Pendaftaran ditolak (hanya blokir jika belum ada akun/pendaftaran yang sudah disetujui)
+        if (!$user && !$pendaftaranDisetujui && $pendaftaranDitolak) {
             return response()->json([
                 'status' => 'ditolak',
                 'message' => 'Pendaftaran anak dengan email ini ditolak oleh Admin.',
@@ -143,28 +149,36 @@ class AuthController extends Controller
 
         $email = strtolower(trim($validated['email']));
 
-        // Cari data pendaftaran anak berdasarkan email
-        $pendaftaran = DB::table('pendaftaran_baru')->where('email', $email)->first();
+        // Cari semua data pendaftaran anak berdasarkan email (1 email bisa mendaftarkan beberapa anak)
+        $pendaftaranList = DB::table('pendaftaran_baru')
+            ->where('email', $email)
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        $pendaftaranDisetujui = $pendaftaranList->firstWhere('status_pendaftaran', 'disetujui');
+        $pendaftaranPending = $pendaftaranList->firstWhere('status_pendaftaran', 'pending');
+        $pendaftaranDitolak = $pendaftaranList->firstWhere('status_pendaftaran', 'ditolak');
+        $pendaftaran = $pendaftaranDisetujui ?? $pendaftaranPending ?? $pendaftaranDitolak;
 
         // Cari user yang sudah tersimpan
         $user = User::where('email', $email)->first();
 
-        // 1. Cek apakah ada pendaftaran yang masih pending
-        if ($pendaftaran && $pendaftaran->status_pendaftaran === 'pending') {
+        // 1. Cek apakah ada pendaftaran yang masih pending (hanya blokir jika belum ada akun/anak yang disetujui)
+        if (!$user && !$pendaftaranDisetujui && $pendaftaranPending) {
             return back()->withErrors([
-                'email' => 'Pendaftaran anak Anda (' . $pendaftaran->nama_siswa . ') masih berstatus PENDING (menunggu persetujuan Admin). Pembuatan akun baru dapat dilakukan setelah di-ACC oleh Admin.',
+                'email' => 'Pendaftaran anak Anda (' . $pendaftaranPending->nama_siswa . ') masih berstatus PENDING (menunggu persetujuan Admin). Pembuatan akun baru dapat dilakukan setelah di-ACC oleh Admin.',
             ])->withInput();
         }
 
-        // 2. Cek apakah ada pendaftaran yang ditolak
-        if ($pendaftaran && $pendaftaran->status_pendaftaran === 'ditolak') {
+        // 2. Cek apakah ada pendaftaran yang ditolak (hanya blokir jika belum ada akun/anak yang disetujui)
+        if (!$user && !$pendaftaranDisetujui && $pendaftaranDitolak) {
             return back()->withErrors([
                 'email' => 'Pendaftaran anak dengan email ini ditolak oleh Admin. Silakan hubungi admin cabang untuk info lebih lanjut.',
             ])->withInput();
         }
 
         // 3. Cek apakah pendaftaran sudah di-ACC (orang tua) atau terdaftar sebagai pelatih
-        $isApproved = ($pendaftaran && $pendaftaran->status_pendaftaran === 'disetujui') ||
+        $isApproved = ($pendaftaranDisetujui !== null) ||
             ($user && in_array($user->role, ['parents', 'pelatih']));
 
         if (!$isApproved) {
