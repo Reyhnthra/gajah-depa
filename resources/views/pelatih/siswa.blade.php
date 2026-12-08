@@ -622,10 +622,20 @@
                                                 @if($abs->status_kehadiran === 'hadir')
                                                     @if(($abs->jumlah_penilaian ?? 0) > 0)
                                                         <span
-                                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200"
-                                                            title="Siswa sudah dinilai pada sesi absensi ini">
-                                                            <i class="fa-solid fa-check text-[11px]"></i> Sudah Dinilai
+                                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200"
+                                                            title="Siswa sudah memiliki {{ $abs->jumlah_penilaian }} penilaian pada sesi absensi ini">
+                                                            <i class="fa-solid fa-check text-[10px]"></i>
+                                                            {{ ($abs->jumlah_penilaian ?? 0) > 1 ? 'Dinilai (' . $abs->jumlah_penilaian . ')' : 'Sudah Dinilai' }}
                                                         </span>
+                                                        @if($canGradeAbsensi)
+                                                            <button type="button"
+                                                                onclick="openTambahPenilaianModalWith({{ $abs->id_siswa }}, '{{ \Carbon\Carbon::parse($abs->tanggal_kehadiran)->format('Y-m-d') }}', {{ $abs->id_kelas ?? 'null' }})"
+                                                                title="Tambahkan penilaian gaya/teknik lain pada sesi absensi ini"
+                                                                class="px-2.5 py-1 bg-sky-50 text-[#00a5ec] hover:bg-[#00a5ec] hover:text-white rounded-xl text-[11px] font-semibold border border-sky-200 hover:border-[#00a5ec] transition inline-flex items-center gap-1 shadow-2xs cursor-pointer">
+                                                                <i class="fa-solid fa-plus text-[9px]"></i>
+                                                                <span>Nilai Lain</span>
+                                                            </button>
+                                                        @endif
                                                     @elseif($canGradeAbsensi)
                                                         <button type="button"
                                                             onclick="openTambahPenilaianModalWith({{ $abs->id_siswa }}, '{{ \Carbon\Carbon::parse($abs->tanggal_kehadiran)->format('Y-m-d') }}', {{ $abs->id_kelas ?? 'null' }})"
@@ -762,8 +772,15 @@
                                             <p class="text-[11px] font-semibold text-slate-400">Rata-rata</p>
                                             <p class="text-2xl font-extrabold text-[#00a5ec] mt-0.5">{{ $avg }}</p>
                                         </div>
-                                        <div class="flex items-center gap-1.5 border-l border-slate-100 pl-3">
+                                        <div class="flex flex-wrap items-center gap-1.5 border-l border-slate-100 pl-3">
                                             @if($isOwner)
+                                                                        <button type="button"
+                                                                            onclick="openTambahPenilaianModalWith({{ $pen->id_siswa }}, '{{ $tglYmd }}', {{ $pen->id_kelas ?? 'null' }})"
+                                                                            title="Tambahkan penilaian gaya/teknik lain untuk {{ $pen->nama_siswa }} pada sesi tanggal yang sama"
+                                                                            class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                                                                            <i class="fa-solid fa-plus text-[10px]"></i>
+                                                                            <span>Nilai Lain</span>
+                                                                        </button>
                                                                         <button type="button" onclick="openEditPenilaianModal({{ json_encode([
                                                     'id' => $pen->id,
                                                     'nama_siswa' => $pen->nama_siswa,
@@ -1097,98 +1114,15 @@
                     </select>
                 </div>
 
-                <!-- Gaya Renang -->
-                <div>
-                    <div class="flex justify-between items-center mb-1.5">
-                        <label class="text-sm font-semibold text-slate-800">Gaya Renang <span
-                                class="text-rose-500">*</span></label>
-                        <button type="button" id="btnToggleGayaRenang" onclick="toggleGayaRenangManual()"
-                            class="text-xs text-[#00a5ec] font-semibold cursor-pointer hover:underline focus:outline-none">
-                            Isi manual
-                        </button>
-                    </div>
+                <!-- Daftar Item Penilaian (Bisa lebih dari 1 gaya/teknik dalam satu absensi) -->
+                <div id="penilaianItemsContainer" class="space-y-4"></div>
 
-                    <!-- Dropdown Pilihan Gaya Renang -->
-                    <div id="gayaRenangSelectWrapper">
-                        <select id="gayaRenangSelect" name="gaya_renang" required
-                            class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec]">
-                            <option value="Gaya Bebas">Gaya Bebas</option>
-                            <option value="Gaya Dada">Gaya Dada</option>
-                            <option value="Gaya Punggung">Gaya Punggung</option>
-                            <option value="Gaya Kupu-kupu">Gaya Kupu-kupu</option>
-                            <option value="Gaya Ganti">Gaya Ganti</option>
-                        </select>
-                    </div>
-
-                    <!-- Input Manual Text (Tersembunyi secara default) -->
-                    <div id="gayaRenangManualWrapper" class="hidden">
-                        <input type="text" id="gayaRenangManualInput"
-                            placeholder="Ketik gaya renang / materi khusus (contoh: Gaya Ganti, Drill Kaki)..." disabled
-                            class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec]">
-                    </div>
-                </div>
-
-                <!-- Catatan Waktu (mm : ss . ms) -->
-                <div>
-                    <label class="block text-sm font-semibold text-slate-800 mb-1.5">Catatan Waktu</label>
-                    <div class="flex items-center gap-2 text-slate-400 font-bold">
-                        <input type="text" name="waktu_mm" placeholder="mm" maxlength="2"
-                            class="w-16 text-center px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-[#00a5ec]">
-                        <span>:</span>
-                        <input type="text" name="waktu_ss" placeholder="ss" maxlength="2"
-                            class="w-16 text-center px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-[#00a5ec]">
-                        <span>.</span>
-                        <input type="text" name="waktu_ms" placeholder="ms" maxlength="2"
-                            class="w-16 text-center px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-[#00a5ec]">
-                        <span class="text-xs text-slate-400 font-normal ml-2">mm : ss . ms</span>
-                    </div>
-                </div>
-
-                <!-- 3 Pillars (Teknik, Kecepatan, Ketahanan) -->
-                <div class="grid grid-cols-3 gap-3 pt-2">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Teknik (1–5)</label>
-                        <select name="teknik" required
-                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-medium focus:outline-none focus:border-[#00a5ec]">
-                            <option value="3" selected>3</option>
-                            <option value="1">1</option>
-                            <option value="2">2</option>
-                            <option value="4">4</option>
-                            <option value="5">5</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kecepatan (1–5)</label>
-                        <select name="kecepatan" required
-                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-medium focus:outline-none focus:border-[#00a5ec]">
-                            <option value="3" selected>3</option>
-                            <option value="1">1</option>
-                            <option value="2">2</option>
-                            <option value="4">4</option>
-                            <option value="5">5</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ketahanan (1–5)</label>
-                        <select name="ketahanan" required
-                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-medium focus:outline-none focus:border-[#00a5ec]">
-                            <option value="3" selected>3</option>
-                            <option value="1">1</option>
-                            <option value="2">2</option>
-                            <option value="4">4</option>
-                            <option value="5">5</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Catatan -->
-                <div>
-                    <label class="block text-sm font-semibold text-slate-800 mb-1.5">Catatan</label>
-                    <textarea name="catatan" rows="2" placeholder="Catatan perkembangan siswa..."
-                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec] resize-none"></textarea>
-                </div>
+                <!-- Tombol Tambah Penilaian / Gaya Lain -->
+                <button type="button" onclick="addPenilaianItemRow()"
+                    class="w-full py-2.5 px-4 border-2 border-dashed border-sky-200 hover:border-[#00a5ec] bg-sky-50/40 hover:bg-sky-50 text-[#008cc9] rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-plus-circle text-sm"></i>
+                    <span>Tambah Penilaian / Gaya Lain</span>
+                </button>
 
                 <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                     <button type="button" onclick="closeModal('tambahPenilaianModal')"
@@ -2123,69 +2057,211 @@
             updateSiswaOptions(siswaId);
         }
 
-        let isGayaRenangManual = false;
+        const STANDARD_GAYA_RENANG = ['Gaya Bebas', 'Gaya Dada', 'Gaya Punggung', 'Gaya Kupu-kupu', 'Gaya Ganti'];
+        let _penilaianItemIdx = 0;
 
-        function toggleGayaRenangManual() {
-            isGayaRenangManual = !isGayaRenangManual;
-            const selectWrapper = document.getElementById('gayaRenangSelectWrapper');
-            const manualWrapper = document.getElementById('gayaRenangManualWrapper');
-            const selectEl = document.getElementById('gayaRenangSelect');
-            const inputEl = document.getElementById('gayaRenangManualInput');
-            const btnToggle = document.getElementById('btnToggleGayaRenang');
+        function resetPenilaianItems() {
+            const container = document.getElementById('penilaianItemsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+            _penilaianItemIdx = 0;
+            addPenilaianItemRow();
+        }
 
-            if (isGayaRenangManual) {
-                if (selectWrapper) selectWrapper.classList.add('hidden');
-                if (manualWrapper) manualWrapper.classList.remove('hidden');
+        function addPenilaianItemRow() {
+            const container = document.getElementById('penilaianItemsContainer');
+            if (!container) return;
 
-                if (selectEl) {
-                    selectEl.disabled = true;
-                    selectEl.removeAttribute('name');
-                    selectEl.required = false;
+            // Pilih otomatis gaya yang belum dipilih di item sebelumnya
+            const usedStyles = Array.from(container.querySelectorAll('.penilaian-gaya-select:not(:disabled)')).map(s => s.value);
+            const nextDefaultStyle = STANDARD_GAYA_RENANG.find(g => !usedStyles.includes(g)) || STANDARD_GAYA_RENANG[0];
+
+            const idx = _penilaianItemIdx++;
+            const card = document.createElement('div');
+            card.className = 'penilaian-item-row p-4 rounded-2xl border border-slate-200/80 bg-slate-50/40 space-y-3.5';
+            card.dataset.idx = idx;
+
+            const styleOptionsHtml = STANDARD_GAYA_RENANG.map(g =>
+                `<option value="${g}" ${g === nextDefaultStyle ? 'selected' : ''}>${g}</option>`
+            ).join('');
+
+            card.innerHTML = `
+                <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                    <span class="penilaian-item-badge inline-flex items-center gap-1.5 text-xs font-bold text-[#008cc9]">
+                        <i class="fa-solid fa-person-swimming text-[11px]"></i>
+                        <span class="penilaian-item-title">Penilaian #1</span>
+                    </span>
+                    <button type="button" onclick="removePenilaianItemRow(this)"
+                        class="penilaian-item-remove hidden text-[11px] font-semibold text-rose-500 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-lg transition cursor-pointer">
+                        <i class="fa-solid fa-trash-can mr-1"></i>Hapus
+                    </button>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="text-xs font-semibold text-slate-800">Gaya Renang / Teknik <span class="text-rose-500">*</span></label>
+                        <button type="button" onclick="togglePenilaianItemManual(${idx})" id="btnToggleGaya_${idx}"
+                            class="text-[11px] text-[#00a5ec] font-semibold cursor-pointer hover:underline focus:outline-none">
+                            Isi manual
+                        </button>
+                    </div>
+                    <div id="gayaSelectWrap_${idx}">
+                        <select id="gayaSelect_${idx}" name="items[${idx}][gaya_renang]" required
+                            class="penilaian-gaya-select w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec]">
+                            ${styleOptionsHtml}
+                        </select>
+                    </div>
+                    <div id="gayaManualWrap_${idx}" class="hidden">
+                        <input type="text" id="gayaManualInput_${idx}" disabled
+                            placeholder="Ketik gaya renang / materi khusus (contoh: Drill Kaki, Start, Pembalikan)..."
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec]">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-800 mb-1.5">Catatan Waktu</label>
+                    <div class="flex items-center gap-2 text-slate-400 font-bold">
+                        <input type="text" name="items[${idx}][waktu_mm]" placeholder="mm" maxlength="2"
+                            class="w-16 text-center px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-[#00a5ec]">
+                        <span>:</span>
+                        <input type="text" name="items[${idx}][waktu_ss]" placeholder="ss" maxlength="2"
+                            class="w-16 text-center px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-[#00a5ec]">
+                        <span>.</span>
+                        <input type="text" name="items[${idx}][waktu_ms]" placeholder="ms" maxlength="2"
+                            class="w-16 text-center px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-[#00a5ec]">
+                        <span class="text-xs text-slate-400 font-normal ml-1">mm : ss . ms</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Teknik (1–5)</label>
+                        <select name="items[${idx}][teknik]" required
+                            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 text-sm font-medium focus:outline-none focus:border-[#00a5ec]">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3" selected>3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kecepatan (1–5)</label>
+                        <select name="items[${idx}][kecepatan]" required
+                            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 text-sm font-medium focus:outline-none focus:border-[#00a5ec]">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3" selected>3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ketahanan (1–5)</label>
+                        <select name="items[${idx}][ketahanan]" required
+                            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 text-sm font-medium focus:outline-none focus:border-[#00a5ec]">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3" selected>3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-800 mb-1.5">Catatan</label>
+                    <textarea name="items[${idx}][catatan]" rows="2" placeholder="Catatan perkembangan siswa untuk gaya/teknik ini..."
+                        class="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-[#00a5ec] resize-none"></textarea>
+                </div>
+            `;
+
+            container.appendChild(card);
+            refreshPenilaianItemHeaders();
+            if (container.children.length > 1) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function removePenilaianItemRow(btn) {
+            const container = document.getElementById('penilaianItemsContainer');
+            if (!container || container.children.length <= 1) return;
+            const row = btn.closest('.penilaian-item-row');
+            if (row) row.remove();
+            refreshPenilaianItemHeaders();
+        }
+
+        function refreshPenilaianItemHeaders() {
+            const container = document.getElementById('penilaianItemsContainer');
+            if (!container) return;
+            const rows = container.querySelectorAll('.penilaian-item-row');
+            rows.forEach((row, i) => {
+                const title = row.querySelector('.penilaian-item-title');
+                if (title) title.textContent = `Penilaian #${i + 1}`;
+                const removeBtn = row.querySelector('.penilaian-item-remove');
+                if (removeBtn) {
+                    removeBtn.classList.toggle('hidden', rows.length <= 1);
                 }
+            });
+            const submitBtn = document.getElementById('btnSimpanPenilaian');
+            if (submitBtn) {
+                submitBtn.textContent = rows.length > 1 ? `Simpan ${rows.length} Penilaian` : 'Simpan Penilaian';
+            }
+        }
 
-                if (inputEl) {
-                    inputEl.disabled = false;
-                    inputEl.setAttribute('name', 'gaya_renang');
-                    inputEl.required = true;
-                    inputEl.focus();
-                }
+        function togglePenilaianItemManual(idx) {
+            const selectWrap = document.getElementById(`gayaSelectWrap_${idx}`);
+            const manualWrap = document.getElementById(`gayaManualWrap_${idx}`);
+            const selectEl = document.getElementById(`gayaSelect_${idx}`);
+            const inputEl = document.getElementById(`gayaManualInput_${idx}`);
+            const btnToggle = document.getElementById(`btnToggleGaya_${idx}`);
+            if (!selectWrap || !manualWrap || !selectEl || !inputEl) return;
 
+            const isManualNow = manualWrap.classList.contains('hidden');
+            if (isManualNow) {
+                selectWrap.classList.add('hidden');
+                manualWrap.classList.remove('hidden');
+                selectEl.disabled = true;
+                selectEl.removeAttribute('name');
+                selectEl.required = false;
+
+                inputEl.disabled = false;
+                inputEl.setAttribute('name', `items[${idx}][gaya_renang]`);
+                inputEl.required = true;
+                inputEl.focus();
                 if (btnToggle) btnToggle.textContent = 'Pilih dari daftar';
             } else {
-                if (selectWrapper) selectWrapper.classList.remove('hidden');
-                if (manualWrapper) manualWrapper.classList.add('hidden');
+                selectWrap.classList.remove('hidden');
+                manualWrap.classList.add('hidden');
+                selectEl.disabled = false;
+                selectEl.setAttribute('name', `items[${idx}][gaya_renang]`);
+                selectEl.required = true;
 
-                if (selectEl) {
-                    selectEl.disabled = false;
-                    selectEl.setAttribute('name', 'gaya_renang');
-                    selectEl.required = true;
-                }
-
-                if (inputEl) {
-                    inputEl.disabled = true;
-                    inputEl.removeAttribute('name');
-                    inputEl.required = false;
-                }
-
+                inputEl.disabled = true;
+                inputEl.removeAttribute('name');
+                inputEl.required = false;
                 if (btnToggle) btnToggle.textContent = 'Isi manual';
             }
         }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            resetPenilaianItems();
+        });
 
         function openModal(id) {
             document.getElementById(id).classList.remove('hidden');
             if (id === 'inputAbsensiModal') {
                 filterAbsensiSiswaByKelas();
             } else if (id === 'tambahPenilaianModal') {
+                resetPenilaianItems();
                 updateSiswaOptions();
             }
         }
 
         function closeModal(id) {
             document.getElementById(id).classList.add('hidden');
-            if (id === 'tambahPenilaianModal' && isGayaRenangManual) {
-                toggleGayaRenangManual();
-                const inputEl = document.getElementById('gayaRenangManualInput');
-                if (inputEl) inputEl.value = '';
+            if (id === 'tambahPenilaianModal') {
+                resetPenilaianItems();
             }
             if (id === 'editPenilaianModal' && isEditGayaRenangManual) {
                 toggleEditGayaRenangManual();

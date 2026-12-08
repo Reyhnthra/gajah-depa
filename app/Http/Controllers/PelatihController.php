@@ -1162,14 +1162,28 @@ class PelatihController extends Controller
      */
     public function storePenilaianSiswa(Request $request)
     {
-        $request->validate([
-            'id_siswa'    => 'required|exists:siswa,id',
-            'tanggal'     => 'required|date',
-            'gaya_renang' => 'required|string|max:100',
-            'teknik'      => 'required|integer|min:1|max:5',
-            'kecepatan'   => 'required|integer|min:1|max:5',
-            'ketahanan'   => 'required|integer|min:1|max:5',
-        ]);
+        $isBatch = is_array($request->input('items')) && count($request->input('items')) > 0;
+
+        if ($isBatch) {
+            $request->validate([
+                'id_siswa'            => 'required|exists:siswa,id',
+                'tanggal'             => 'required|date',
+                'items'               => 'required|array|min:1',
+                'items.*.gaya_renang' => 'required|string|max:100',
+                'items.*.teknik'      => 'required|integer|min:1|max:5',
+                'items.*.kecepatan'   => 'required|integer|min:1|max:5',
+                'items.*.ketahanan'   => 'required|integer|min:1|max:5',
+            ]);
+        } else {
+            $request->validate([
+                'id_siswa'    => 'required|exists:siswa,id',
+                'tanggal'     => 'required|date',
+                'gaya_renang' => 'required|string|max:100',
+                'teknik'      => 'required|integer|min:1|max:5',
+                'kecepatan'   => 'required|integer|min:1|max:5',
+                'ketahanan'   => 'required|integer|min:1|max:5',
+            ]);
+        }
 
         $tanggal = Carbon::parse($request->tanggal)->toDateString();
         $idSiswa = $request->id_siswa;
@@ -1219,33 +1233,63 @@ class PelatihController extends Controller
                 ->with('error', "Gagal menambah penilaian: Pada tanggal {$tglFormatted}, {$namaSiswa} diabsen oleh Coach {$pengabsen}. Hanya coach yang mengabsen siswa tersebut yang dapat memberikan penilaian.");
         }
 
-        $waktu = null;
-        if ($request->filled('waktu_mm') || $request->filled('waktu_ss') || $request->filled('waktu_ms')) {
-            $mm = str_pad($request->input('waktu_mm', '00'), 2, '0', STR_PAD_LEFT);
-            $ss = str_pad($request->input('waktu_ss', '00'), 2, '0', STR_PAD_LEFT);
-            $ms = str_pad($request->input('waktu_ms', '00'), 2, '0', STR_PAD_LEFT);
-            $waktu = "$mm:$ss.$ms";
-        } elseif ($request->filled('catatan_waktu')) {
-            $waktu = $request->catatan_waktu;
-        }
+        $itemsToInsert = $isBatch
+            ? $request->input('items')
+            : [[
+                'gaya_renang'   => $request->gaya_renang,
+                'waktu_mm'      => $request->input('waktu_mm'),
+                'waktu_ss'      => $request->input('waktu_ss'),
+                'waktu_ms'      => $request->input('waktu_ms'),
+                'catatan_waktu' => $request->input('catatan_waktu'),
+                'teknik'        => $request->teknik,
+                'kecepatan'     => $request->kecepatan,
+                'ketahanan'     => $request->ketahanan,
+                'catatan'       => $request->catatan,
+                'kejuaraan'     => $request->kejuaraan,
+            ]];
 
-        DB::table('pencapaian_siswa')->insert([
-            'id_siswa'       => $idSiswa,
-            'id_pelatih'     => $pelatihId,
-            'gaya_renang'    => $request->gaya_renang,
-            'catatan_waktu'  => $waktu,
-            'teknik'         => $request->teknik,
-            'kecepatan'      => $request->kecepatan,
-            'ketahanan'      => $request->ketahanan,
-            'catatan'        => $request->catatan,
-            'kejuaraan'      => $request->kejuaraan,
-            'tanggal_catat'  => Carbon::parse($tanggal)->setTime(now()->hour, now()->minute, now()->second),
-            'created_at'     => now(),
-            'updated_at'     => now(),
-        ]);
+        $now = now();
+        $baseTanggalCatat = Carbon::parse($tanggal)->setTime($now->hour, $now->minute, $now->second);
+
+        DB::transaction(function () use ($itemsToInsert, $idSiswa, $pelatihId, $baseTanggalCatat, $now) {
+            foreach ($itemsToInsert as $item) {
+                $waktu = null;
+                $mmRaw = $item['waktu_mm'] ?? null;
+                $ssRaw = $item['waktu_ss'] ?? null;
+                $msRaw = $item['waktu_ms'] ?? null;
+                if (($mmRaw !== null && $mmRaw !== '') || ($ssRaw !== null && $ssRaw !== '') || ($msRaw !== null && $msRaw !== '')) {
+                    $mm = str_pad((string) ($mmRaw ?: '00'), 2, '0', STR_PAD_LEFT);
+                    $ss = str_pad((string) ($ssRaw ?: '00'), 2, '0', STR_PAD_LEFT);
+                    $ms = str_pad((string) ($msRaw ?: '00'), 2, '0', STR_PAD_LEFT);
+                    $waktu = "$mm:$ss.$ms";
+                } elseif (!empty($item['catatan_waktu'])) {
+                    $waktu = $item['catatan_waktu'];
+                }
+
+                DB::table('pencapaian_siswa')->insert([
+                    'id_siswa'       => $idSiswa,
+                    'id_pelatih'     => $pelatihId,
+                    'gaya_renang'    => trim((string) ($item['gaya_renang'] ?? '')),
+                    'catatan_waktu'  => $waktu,
+                    'teknik'         => (int) ($item['teknik'] ?? 3),
+                    'kecepatan'      => (int) ($item['kecepatan'] ?? 3),
+                    'ketahanan'      => (int) ($item['ketahanan'] ?? 3),
+                    'catatan'        => $item['catatan'] ?? null,
+                    'kejuaraan'      => $item['kejuaraan'] ?? null,
+                    'tanggal_catat'  => $baseTanggalCatat,
+                    'created_at'     => $now,
+                    'updated_at'     => $now,
+                ]);
+            }
+        });
+
+        $totalSaved = count($itemsToInsert);
+        $msg = $totalSaved > 1
+            ? "{$totalSaved} penilaian untuk {$namaSiswa} ({$tglFormatted}) berhasil ditambahkan."
+            : "Penilaian untuk {$namaSiswa} ({$tglFormatted}) berhasil ditambahkan.";
 
         return redirect()->route('pelatih.siswa', ['tab' => 'penilaian_siswa', 'id_kelas' => $idKelas])
-            ->with('success', "Penilaian untuk {$namaSiswa} ({$tglFormatted}) berhasil ditambahkan.");
+            ->with('success', $msg);
     }
 
     /**
